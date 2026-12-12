@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nihongo Day Quest</title>
+  <meta name="claude:search" content="A cozy game for practising beginner Japanese. You play through a day in Japan, tap or type phrases, and raise a small dragon from an egg. It has six short scenes with hints, romaji and feedback.">
+  <style>
+/* Palette: warm cream, sage, muted blue, gentle terracotta. */
+:root {
+  --cream: #fbf4e6; --paper: #fffdf8; --ink: #4a4038; --soft: #756a5f; --line: #eadcc2;
+  --sage: #9dbb8f; --sage-dark: #4f7149; --sage-pale: #e9f1e3;
+  --blue: #5f7f9e; --blue-pale: #e6eff5;
+  --terra: #b4593b; --terra-pale: #fbe9df; --gold-pale: #fdf1cf;
+  --radius: 20px; --shadow: 0 6px 20px rgba(110, 85, 55, .10);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--cream); color: var(--ink); line-height: 1.55;
+  font-family: ui-rounded, "Hiragino Maru Gothic ProN", "Nunito", "Segoe UI", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+  padding: 16px; max-width: 1080px; margin-inline: auto;
+}
+h1, h2, h3, p { margin: 0 0 .6em; }
+h2 { font-size: 1.4rem; line-height: 1.25; }
+h3 { font-size: 1.05rem; margin-top: 1em; }
+
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+h1 { margin: 0; font-size: 1.3rem; }
+.brand { background: none; border: 0; padding: 4px 0; font-size: inherit; font-weight: 800; color: var(--sage-dark); }
+.brand span { font-weight: 500; font-size: .85rem; color: var(--terra); margin-left: 6px; }
+nav { display: flex; flex-wrap: wrap; gap: 6px; }
+nav button { font-size: .85rem; min-height: 40px; padding: 6px 14px; }
+
+button, input { font: inherit; color: inherit; }
+button {
+  min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 2px solid var(--line);
+  background: var(--paper); cursor: pointer; transition: transform .15s, border-color .15s, background .15s;
+}
+button:hover { border-color: var(--sage); transform: translateY(-1px); }
+button.primary { background: var(--sage-dark); border-color: var(--sage-dark); color: #fff; font-weight: 700; }
+button.danger { color: var(--terra); border-color: var(--terra); }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+#stage-main:focus { outline: none; }
+
+#path { list-style: none; display: flex; gap: 6px; padding: 0; margin: 0 0 14px; }
+#path li { flex: 1; display: flex; align-items: center; gap: 6px; background: var(--paper); border: 2px solid var(--line); border-radius: 999px; padding: 4px 8px; font-size: .75rem; color: var(--soft); min-width: 0; }
+#path span { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--line); display: grid; place-items: center; font-weight: 700; }
+#path b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#path .current { border-color: var(--terra); color: var(--ink); flex: 2.2; }
+#path .current span { background: var(--terra); color: #fff; }
+#path .passed span { background: var(--sage); color: #fff; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
+main { grid-column: 1; grid-row: 1; }
+aside {
+  grid-column: 2; grid-row: 1; position: sticky; top: 12px; text-align: center;
+  background: var(--paper); border: 2px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px;
+}
+.dragon-art { background: var(--sage-pale); border-radius: 50%; aspect-ratio: 1; margin-bottom: 10px; }
+.dragon-art svg, .evolve svg, .finale-dragon svg { width: 100%; height: 100%; display: block; }
+aside h2 { font-size: 1.15rem; margin: 0; }
+.stage { display: block; font-size: .85rem; color: var(--terra); }
+.stats, .next { margin: 4px 0; font-size: .85rem; }
+.bar { height: 14px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--sage), var(--sage-dark)); transition: width .6s; }
+.warn { color: var(--terra); font-size: .8rem; }
+
+.card { background: var(--paper); border: 2px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.pad { padding: 18px 20px 22px; }
+.art svg { display: block; width: 100%; height: auto; max-height: 300px; aspect-ratio: 400 / 220; }
+.kicker { font-size: .8rem; font-weight: 700; color: var(--terra); margin-bottom: 4px; }
+.goal { background: var(--gold-pale); border-radius: 14px; padding: 10px 14px; }
+.how { padding-left: 1.2em; }
+.note { background: var(--blue-pale); border-radius: 14px; padding: 10px 14px; font-size: .92rem; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.jp { font-size: 1.3rem; font-weight: 600; line-height: 1.9; }
+ruby rt { font-size: .5em; font-weight: 400; color: var(--soft); }
+.romaji { font-size: .88rem; color: var(--blue); }
+.en { font-size: .9rem; color: var(--soft); }
+.hide-romaji .romaji { display: none !important; }
+
+.words { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.word { border: 2px solid var(--line); border-radius: 14px; padding: 8px 12px; }
+.word .jp { font-size: 1.1rem; }
+
+.bubble { background: var(--blue-pale); border-radius: 6px var(--radius) var(--radius) var(--radius); padding: 10px 16px; margin-bottom: 14px; }
+.bubble .who { font-size: .8rem; font-weight: 700; margin: 0; color: var(--blue); }
+.bubble details summary { cursor: pointer; font-size: .85rem; min-height: 32px; }
+.reply { background: var(--paper); }
+
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.chip { display: flex; flex-direction: column; align-items: center; border-radius: 16px; padding: 8px 12px; }
+.chip .jp { font-size: 1.1rem; }
+label { display: block; font-size: .85rem; font-weight: 700; margin-bottom: 4px; }
+input { flex: 1; min-width: 0; min-height: 48px; font-size: 1.1rem; border: 2px solid var(--line); border-radius: 14px; padding: 8px 14px; background: #fff; }
+.tools { margin-top: 10px; }
+.tools button { font-size: .85rem; }
+.hint { border: 2px dashed var(--sage); border-radius: 16px; padding: 12px 16px; margin-top: 10px; }
+
+.feedback { border-radius: 16px; padding: 12px 16px; margin-bottom: 14px; border: 2px solid; animation: rise .3s ease-out; }
+.feedback.correct { background: var(--sage-pale); border-color: var(--sage); }
+.feedback.partial { background: var(--gold-pale); border-color: #d8b45c; }
+.feedback.incorrect, .feedback.empty { background: var(--terra-pale); border-color: #dc9b7f; }
+.feedback.revealed { background: var(--blue-pale); border-color: #a9c0d2; }
+.fb-head { font-weight: 800; margin-bottom: 4px; }
+.said { font-size: .9rem; overflow-wrap: anywhere; }
+.points { font-weight: 800; color: var(--sage-dark); }
+
+.chart-toggle { margin-bottom: 14px; }
+.chart-toggle > summary { cursor: pointer; font-weight: 700; min-height: 36px; }
+table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-bottom: 10px; table-layout: fixed; }
+th, td { border: 1px solid var(--line); padding: 5px 6px; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+thead th { background: var(--sage-pale); }
+th small { display: block; font-weight: 400; color: var(--soft); }
+.unknown { color: var(--terra); }
+
+.finale { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.finale-dragon { width: 150px; height: 150px; background: var(--sage-pale); border-radius: 50%; }
+.said-list { list-style: none; padding: 0; margin: 0; }
+.said-list li { border-top: 1px solid var(--line); padding: 6px 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; overflow-wrap: anywhere; }
+.tag { font-size: .75rem; background: var(--gold-pale); border-radius: 99px; padding: 1px 10px; }
+section { margin-bottom: 18px; }
+
+dialog { border: 3px solid var(--sage); border-radius: var(--radius); background: var(--paper); color: var(--ink); padding: 22px; width: min(380px, 92vw); text-align: center; }
+dialog::backdrop { background: rgba(74, 64, 56, .45); }
+dialog .row { justify-content: center; }
+.evolve { width: 190px; height: 190px; margin: 0 auto 10px; background: var(--gold-pale); border-radius: 50%; animation: pop .7s ease-out; }
+
+/* Gentle motion inside the illustrations */
+svg g.breathe, svg g.wobble, svg g.flap, svg g.drift, svg g.pulse, svg g.hop, svg g.arrive { transform-box: fill-box; transform-origin: center bottom; }
+svg g.breathe { animation: breathe 3.6s ease-in-out infinite; }
+svg g.wobble { animation: wobble 4s ease-in-out infinite; }
+svg g.flap { animation: breathe 1.8s ease-in-out infinite; }
+/* Inner wrappers carry the animation so SVG position transforms are not overridden. */
+svg g.drift { animation: drift 3s ease-in-out infinite; }
+svg g.pulse { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.025); } }
+@keyframes wobble { 0%, 70%, 100% { transform: rotate(0); } 76% { transform: rotate(-4deg); } 84% { transform: rotate(4deg); } 92% { transform: rotate(-2deg); } }
+@keyframes drift { 50% { translate: 0 -5px; } }
+@keyframes pulse { 50% { opacity: .25; } }
+@keyframes rise { from { opacity: 0; translate: 0 8px; } }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.08); } }
+
+@media (max-width: 760px) {
+  body { padding: 10px; }
+  .layout { display: block; }
+  aside { display: flex; align-items: center; gap: 12px; text-align: left; padding: 8px 12px; margin-bottom: 10px; top: 6px; z-index: 5; }
+  .dragon-art { width: 70px; flex: none; margin: 0; }
+  .dragon-info { flex: 1; min-width: 0; }
+  .stage { display: inline; margin-left: 6px; }
+  aside h2 { font-size: 1rem; }
+  .stats, .next { margin: 2px 0; font-size: .78rem; }
+  #path b { display: none; }
+  #path li { justify-content: center; }
+  #path .current { flex: 4; }
+  #path .current b { display: block; }
+  .pad { padding: 14px 14px 18px; }
+  .family table { font-size: .75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+svg g.hop { animation: hop .7s ease-out 2; }
+svg g.arrive { animation: arrive 1.6s ease-out; }
+@keyframes hop { 50% { translate: 0 -10px; } }
+@keyframes arrive { from { translate: 210px 0; } }
+</style>
+</head>
+<body>
+  <header>
+    <h1><button class="brand" data-act="home">Nihongo Day Quest <span lang="ja">日本語の一日</span></button></h1>
+    <nav>
+      <button id="romaji-toggle" data-act="romaji" aria-pressed="true">Romaji: on</button>
+      <button data-act="restart">Restart day</button>
+      <button data-act="reset">Reset progress</button>
+    </nav>
+  </header>
+  <ol id="path" aria-label="Today’s scenes"></ol>
+  <div class="layout">
+    <aside id="dragon-panel" aria-label="Your dragon"></aside>
+    <main id="stage-main" tabindex="-1"></main>
+  </div>
+  <dialog id="dialog"></dialog>
+  <noscript>This game needs JavaScript turned on.</noscript>
+  <!-- Plain scripts (not modules) so the game runs from a double-clicked file. -->
+  <script>
+/* matcher.js — turns whatever the player typed into one comparable form.
+ *
+ * "歯を磨きます", "はをみがきます" and "ha o migakimasu" all become
+ * "はおみがきます", so each lesson only needs ONE pattern per answer.
+ * This is plain rule-based code. There is no AI model at runtime.
+ */
+(function (root) {
+  'use strict';
+
+  // 1) Kanji used in the game -> reading. Longer words are replaced first.
+  const KANJI = {
+    'お母さん': 'おかあさん', 'お父さん': 'おとうさん', 'お兄さん': 'おにいさん', 'お姉さん': 'おねえさん',
+    '朝ご飯': 'あさごはん', '朝ごはん': 'あさごはん', '朝御飯': 'あさごはん', '朝食': 'ちょうしょく',
+    'ご飯': 'ごはん', '会社員': 'かいしゃいん', '看護師': 'かんごし', '大学生': 'だいがくせい',
+    '学生': 'がくせい', '先生': 'せんせい', '教師': 'きょうし', '仕事': 'しごと', '電車': 'でんしゃ',
+    '番線': 'ばんせん', '大丈夫': 'だいじょうぶ', '飲み物': 'のみもの', '人参': 'にんじん',
+    '緑町': 'みどりまち', '元気': 'げんき', '今日': 'きょう', '下さい': 'ください', '御願い': 'おねがい',
+    'お願い': 'おねがい', '有難う': 'ありがとう', 'お早う': 'おはよう', 'お休み': 'おやすみ',
+    '歯': 'は', '磨': 'みが', '作': 'つく', '食': 'た', '飲': 'の', '顔': 'かお', '洗': 'あら',
+    '犬': 'いぬ', '猫': 'ねこ', '兎': 'うさぎ', '餌': 'えさ', '水': 'みず', '魚': 'さかな', '肉': 'にく',
+    '乗': 'の', '青': 'あお', '緑': 'みどり', '二': 'に', '母': 'はは', '父': 'ちち', '兄': 'あに',
+    '姉': 'あね', '妹': 'いもうと', '弟': 'おとうと', '何': 'なに', '茶': 'ちゃ', '何で': 'なんで', '何の': 'なんの', '行': 'い'
+  };
+  const KANJI_KEYS = Object.keys(KANJI).sort((a, b) => b.length - a.length);
+
+  // 2) Romaji -> hiragana table.
+  const ROMAJI = {};
+  const rows = {
+    '': 'あいうえお', k: 'かきくけこ', s: 'さしすせそ', t: 'たちつてと', n: 'なにぬねの',
+    h: 'はひふへほ', m: 'まみむめも', r: 'らりるれろ', g: 'がぎぐげご', z: 'ざじずぜぞ',
+    d: 'だぢづでど', b: 'ばびぶべぼ', p: 'ぱぴぷぺぽ'
+  };
+  Object.keys(rows).forEach(c => 'aiueo'.split('').forEach((v, i) => { ROMAJI[c + v] = rows[c][i]; }));
+  Object.assign(ROMAJI, {
+    ya: 'や', yu: 'ゆ', yo: 'よ', wa: 'わ', wo: 'を', shi: 'し', chi: 'ち', tsu: 'つ', fu: 'ふ', ji: 'じ'
+  });
+  const small = { a: 'ゃ', u: 'ゅ', o: 'ょ' };
+  [['ky', 'き'], ['sh', 'し'], ['sy', 'し'], ['ch', 'ち'], ['ty', 'ち'], ['ny', 'に'], ['hy', 'ひ'], ['my', 'み'],
+   ['ry', 'り'], ['gy', 'ぎ'], ['j', 'じ'], ['jy', 'じ'], ['by', 'び'], ['py', 'ぴ']]
+    .forEach(([c, kana]) => Object.keys(small).forEach(v => { ROMAJI[c + v] = kana + small[v]; }));
+
+  function romajiToKana(text) {
+    let out = '';
+    let i = 0;
+    while (i < text.length) {
+      const c = text[i];
+      const next = text[i + 1] || '';
+      if (c === 'n' && !/[aiueoy]/.test(next)) {          // ん ("n", "n'", or IME-style "nn")
+        out += 'ん';
+        i += (next === "'" || (next === 'n' && !/[aiueoy]/.test(text[i + 2] || ''))) ? 2 : 1;
+        continue;
+      }
+      if (/[bcdfghjkmprstz]/.test(c) && (c === next || (c === 't' && next === 'c'))) { // small っ
+        out += 'っ'; i += 1; continue;
+      }
+      let found = false;
+      for (let len = 3; len > 0; len--) {
+        const part = text.substr(i, len);
+        if (Object.prototype.hasOwnProperty.call(ROMAJI, part)) {
+          out += ROMAJI[part]; i += len; found = true; break;
+        }
+      }
+      if (!found) { out += c; i += 1; }
+    }
+    return out;
+  }
+
+  /** Any input -> hiragana without spaces or punctuation. */
+  function normalize(input) {
+    let s = String(input || '').normalize('NFKC').toLowerCase();
+    s = s.replace(/[āâ]/g, 'aa').replace(/[īî]/g, 'ii').replace(/[ūû]/g, 'uu')
+         .replace(/[ēê]/g, 'ee').replace(/[ōô]/g, 'ou').replace(/’/g, "'");
+    KANJI_KEYS.forEach(k => { s = s.split(k).join(KANJI[k]); });
+    s = s.replace(/[ァ-ヶ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60)); // katakana
+    s = romajiToKana(s);  // before removing spaces, so "gohan o" is not read as "gohano"
+    s = s.replace(/[\s、。，．,.!?！？「」『』"“”\-〜~…・']/g, '');
+    s = s.replace(/を/g, 'お');   // particle を sounds like "o"
+    return s;
+  }
+
+  /* Words we can recognise inside a wrong answer, so feedback can say
+     what the player actually communicated. */
+  const GLOSSARY = [
+    ['おはよう', 'good morning'], ['おやすみ', 'good night'], ['こんにちは', 'hello'], ['ありがとう', 'thank you'],
+    ['すみません', 'excuse me'], ['いただきます', 'the before-eating phrase'], ['ごちそうさま', 'the after-eating phrase'],
+    ['あさごはん', 'breakfast'], ['みがき', 'brush / polish'], ['つくり', 'make'], ['たべ', 'eat'], ['あらい', 'wash'],
+    ['いぬ', 'dog'], ['ねこ', 'cat'], ['うさぎ', 'rabbit'], ['みず', 'water'], ['さかな', 'fish'], ['にんじん', 'carrot'],
+    ['でんしゃ', 'train'], ['おかあさん', "(someone's) mother"], ['おとうさん', "(someone's) father"],
+    ['おにいさん', "(someone's) older brother"], ['おねえさん', "(someone's) older sister"],
+    ['いもうと', 'younger sister'], ['はは', 'my mother'], ['ちち', 'my father'], ['あに', 'my older brother'],
+    ['あね', 'my older sister'], ['かんごし', 'nurse'], ['せんせい', 'teacher'], ['がくせい', 'student'],
+    ['かいしゃいん', 'company employee'], ['らめん', 'ramen'], ['らあめん', 'ramen'], ['おにぎり', 'rice ball'],
+    ['おちゃ', 'tea']
+  ];
+
+  /** Judge one answer against a turn. Returns {verdict, message, option}. */
+  function judge(input, turn) {
+    const text = normalize(input);
+    const test = re => new RegExp('^(?:' + re + ')$').test(text);
+    if (!text) return { verdict: 'empty', message: 'Type something, or tap one of the phrases.' };
+
+    const option = turn.accept.find(a => test(a.re));
+    if (option) return { verdict: 'correct', message: option.msg, option, text };
+
+    const near = (turn.partial || []).find(p => test(p.re));
+    if (near) return { verdict: 'partial', message: near.msg, text };
+
+    const miss = (turn.wrong || []).find(p => test(p.re));
+    if (miss) return { verdict: 'incorrect', message: miss.msg, text };
+
+    if (/[a-z]{2,}/.test(text)) {
+      return { verdict: 'incorrect', text,
+        message: 'I could not read that as Japanese or romaji. It may be English or a typo. Check the spelling, or open the hint.' };
+    }
+    const heard = [];
+    let rest = text;
+    GLOSSARY.forEach(([kana, en]) => {
+      if (rest.includes(kana)) { heard.push('“' + en + '”'); rest = rest.split(kana).join('|'); }
+    });
+    const said = heard.length
+      ? 'I understood ' + heard.join(' and ') + ', but that does not answer this one yet.'
+      : 'I did not recognise that phrase here.';
+    return { verdict: 'incorrect', message: said + ' ' + turn.nudge, text };
+  }
+
+  const api = { normalize, judge, romajiToKana };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Matcher = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* content.js — every word, line of dialogue, choice and feedback message.
+ * Edit this file to change the lessons; no other file needs to change.
+ *
+ * {漢字|かんじ} shows small furigana above the kanji.
+ * `re` patterns are matched against the NORMALISED answer (see matcher.js):
+ * hiragana only, no spaces/punctuation, and を written as お.
+ */
+(function (root) {
+  'use strict';
+
+  const P = (jp, romaji, en) => ({ jp, romaji, en });
+  // A suggested phrase. `expect` documents (and tests) how it should be judged.
+  const C = (jp, romaji, expect) => ({ jp, romaji, expect: expect || 'correct' });
+
+  const END = '(?:よ|ね)?';                 // optional sentence endings
+  const DESU = '(?:です)?' + END;
+  const YES = '(?:はい)?';
+  const PLEASE = '(?:おねがいします|おねがい|ください)';
+  const PLATFORM = '(?:にばんせん|2ばんせん|にばん|2ばん)';
+  const BLUE = '(?:あおいでんしゃ|あおのでんしゃ|あおい|あお)';
+
+  const SCENES = [
+    /* ---------------------------------------------------------------- 1 */
+    {
+      id: 'morning', title: 'Morning at home', icon: '1',
+      goal: 'Get ready for the day: greet Mochi, brush your teeth and make breakfast.',
+      words: [
+        P('おはよう', 'ohayou', 'good morning'),
+        P('{歯|は}を{磨|みが}きます', 'ha o migakimasu', 'I brush my teeth'),
+        P('{朝|あさ}ごはんを{作|つく}ります', 'asagohan o tsukurimasu', 'I make breakfast'),
+        P('いただきます', 'itadakimasu', 'said before eating')
+      ],
+      turns: [
+        {
+          id: 'm1', speaker: 'Mochi', task: 'Say good morning to Mochi.',
+          line: P('…おはよう？', '…ohayou?', '…Good morning?'),
+          hint: 'A morning greeting. With friends and pets, the short form is fine.',
+          model: P('おはよう', 'ohayou', 'Good morning'),
+          nudge: 'Try a morning greeting.',
+          choices: [C('おはよう', 'ohayou'), C('おやすみ', 'oyasumi', 'incorrect'), C('ありがとう', 'arigatou', 'incorrect')],
+          accept: [{ re: 'おはよう?(?:ございます)?(?:もち)?' + END, msg: 'You wished Mochi a good morning. おはようございます is the polite version.',
+            reply: P('おはよう！', 'ohayou!', 'Good morning!') }],
+          wrong: [
+            { re: 'おやすみ(?:なさい)?', msg: 'That means “good night”. It is morning now, so try おはよう.' },
+            { re: 'こんにちは|こんにちわ', msg: 'That is “hello / good afternoon”. In the morning, use おはよう.' }
+          ]
+        },
+        {
+          id: 'm2', speaker: 'Mochi', task: 'Tell Mochi that you are going to brush your teeth.', effect: 'brush',
+          line: P('なにをしますか？', 'nani o shimasu ka?', 'What are you going to do?'),
+          hint: '“teeth” は (ha) + を (o) + “brush” みがきます (migakimasu).',
+          model: P('{歯|は}を{磨|みが}きます', 'ha o migakimasu', 'I brush my teeth'),
+          nudge: 'Say “I brush my teeth”: teeth, then を, then brush.',
+          choices: [C('{歯|は}を{磨|みが}きます', 'ha o migakimasu'), C('{顔|かお}を{洗|あら}います', 'kao o araimasu', 'incorrect'), C('{歯|は}を{食|た}べます', 'ha o tabemasu', 'incorrect')],
+          accept: [
+            { re: YES + '(?:わたしは)?はお?みがきます' + END, msg: 'You said “I brush my teeth”, politely and clearly.', reply: P('ぴかぴか！', 'pikapika!', 'Sparkly!') },
+            { re: 'はお?みがく' + END, msg: 'Correct! みがく is the casual form; みがきます is the polite one.', reply: P('ぴかぴか！', 'pikapika!', 'Sparkly!') }
+          ],
+          partial: [
+            { re: 'はお?|はぶらし', msg: 'You named the teeth (or toothbrush). Add the action: はをみがきます.' },
+            { re: 'みがきます', msg: 'You said “I brush/polish”, but not what. Start with はを.' },
+            { re: 'はお?あらいます', msg: 'You said “I wash my teeth”. Japanese uses みがきます (polish) for teeth.' }
+          ],
+          wrong: [
+            { re: 'かおお?あらいます', msg: 'You said “I wash my face”. Good sentence, but the task is teeth: はをみがきます.' },
+            { re: 'はお?たべます', msg: 'You said “I eat teeth”! Swap たべます for みがきます.' }
+          ]
+        },
+        {
+          id: 'm3', speaker: 'Mochi', task: 'Tell Mochi that you will make breakfast.', effect: 'breakfast',
+          line: P('おなかがすきました…', 'onaka ga sukimashita…', 'I am hungry…'),
+          hint: '“breakfast” あさごはん (asagohan) + を + “make” つくります (tsukurimasu).',
+          model: P('{朝|あさ}ごはんを{作|つく}ります', 'asagohan o tsukurimasu', 'I make breakfast'),
+          nudge: 'Say “I make breakfast”.',
+          choices: [C('{朝|あさ}ごはんを{作|つく}ります', 'asagohan o tsukurimasu'), C('{朝|あさ}ごはんを{食|た}べます', 'asagohan o tabemasu', 'partial'), C('{歯|は}を{磨|みが}きます', 'ha o migakimasu', 'incorrect')],
+          accept: [
+            { re: YES + '(?:じゃあ?)?(?:わたしは)?(?:あさごはん|ちょうしょく|ごはん)お?つくります' + END, msg: 'You said you will make a meal. Mochi is delighted.', reply: P('やった！', 'yatta!', 'Yay!') },
+            { re: '(?:あさごはん|ごはん)お?つくる' + END, msg: 'Correct, in the casual form. The polite form is つくります.', reply: P('やった！', 'yatta!', 'Yay!') }
+          ],
+          partial: [
+            { re: '(?:あさごはん|ごはん)お?たべ(?:ます|る)', msg: 'You said “I eat breakfast”. Nothing is cooked yet! Use つくります (make).' },
+            { re: 'あさごはんお?|ごはんお?', msg: 'You named the food. Add the action: つくります.' },
+            { re: 'つくります', msg: 'You said “I make”, but not what. Start with あさごはんを.' }
+          ]
+        },
+        {
+          id: 'm4', speaker: 'Mochi', task: 'Breakfast is ready. What do you say before eating?', effect: 'eat',
+          line: P('できました！', 'dekimashita!', 'It is ready!'),
+          hint: 'A set phrase said just before a meal.',
+          model: P('いただきます', 'itadakimasu', 'said before eating'),
+          nudge: 'Use the phrase said before a meal.',
+          choices: [C('いただきます', 'itadakimasu'), C('ごちそうさまでした', 'gochisousama deshita', 'incorrect'), C('すみません', 'sumimasen', 'incorrect')],
+          accept: [{ re: 'いただきます', msg: 'Perfect. いただきます shows thanks for the food before you eat.', reply: P('いただきます！', 'itadakimasu!', 'Let’s eat!') }],
+          wrong: [{ re: 'ごちそうさま(?:でした)?', msg: 'That is for AFTER a meal. Before eating, say いただきます.' }]
+        }
+      ]
+    },
+
+    /* ---------------------------------------------------------------- 2 */
+    {
+      id: 'neighbor', title: 'Helping Tanaka-san', icon: '2',
+      goal: 'Work out what each animal needs, then tell Tanaka-san what you did.',
+      words: [
+        P('{犬|いぬ}・{猫|ねこ}・うさぎ', 'inu · neko · usagi', 'dog · cat · rabbit'),
+        P('{水|みず}・{魚|さかな}・にんじん', 'mizu · sakana · ninjin', 'water · fish · carrot'),
+        P('あげます', 'agemasu', 'I give'),
+        P('あげました', 'agemashita', 'I gave')
+      ],
+      turns: [
+        {
+          id: 'n1', speaker: 'Tanaka-san', task: 'Greet your neighbor politely. (You practised this greeting at home.)',
+          line: P('あ、いらっしゃい！ いい{朝|あさ}ですね。', 'a, irasshai! ii asa desu ne.', 'Oh, welcome! Lovely morning, isn’t it?'),
+          hint: 'The polite form of the good-morning greeting adds ございます.',
+          model: P('おはようございます', 'ohayou gozaimasu', 'Good morning (polite)'),
+          nudge: 'Try the polite morning greeting.',
+          choices: [C('おはようございます', 'ohayou gozaimasu'), C('おはよう', 'ohayou', 'partial'), C('おやすみなさい', 'oyasumi nasai', 'incorrect')],
+          accept: [{ re: 'おはよう?ございます' + END, msg: 'A polite good morning, just right for a neighbor.', reply: P('おはようございます！', 'ohayou gozaimasu!', 'Good morning!') }],
+          partial: [{ re: 'おはよう?', msg: 'You said a casual “morning!”. With a neighbor, add ございます.' }],
+          wrong: [{ re: 'おやすみ(?:なさい)?', msg: 'That means “good night”. Try おはようございます.' }]
+        },
+        {
+          id: 'n2', speaker: 'Tanaka-san', task: 'The dog’s bowl is empty and dry. Give the dog what it needs.', effect: 'dog',
+          line: P('{犬|いぬ}に なにを あげますか？', 'inu ni nani o agemasu ka?', 'What will you give the dog?'),
+          hint: 'The dog is thirsty. “water” is みず (mizu). “I give water” is みずをあげます.',
+          model: P('{水|みず}をあげます', 'mizu o agemasu', 'I will give water'),
+          nudge: 'Look at the empty bowl: the dog is thirsty.',
+          choices: [C('{水|みず}をあげます', 'mizu o agemasu'), C('{魚|さかな}をあげます', 'sakana o agemasu', 'incorrect'), C('にんじんをあげます', 'ninjin o agemasu', 'incorrect')],
+          accept: [{ re: YES + '(?:いぬに)?(?:お)?みず(?:お(?:あげます|やります)?)?' + DESU, msg: 'You offered the dog water. Full sentence: いぬに みずを あげます.', reply: P('ありがとう！{犬|いぬ}が よろこんでいます。', 'arigatou! inu ga yorokonde imasu.', 'Thank you! The dog is happy.') }],
+          partial: [{ re: '(?:いぬに)?あげます', msg: 'You said “I will give”. Say what: みずを あげます.' }],
+          wrong: [{ re: '(?:いぬに)?(?:さかな|にんじん)(?:お(?:あげます)?)?' + DESU, msg: 'You offered food, but the dog’s problem is the dry bowl. It needs みず (water).' }]
+        },
+        {
+          id: 'n3', speaker: 'Tanaka-san', task: 'The cat is staring at a fish. Give the cat what it wants.', effect: 'cat',
+          line: P('{猫|ねこ}は なにが ほしいかな？', 'neko wa nani ga hoshii kana?', 'What does the cat want, I wonder?'),
+          hint: '“fish” is さかな (sakana).',
+          model: P('{魚|さかな}をあげます', 'sakana o agemasu', 'I will give fish'),
+          nudge: 'Look where the cat is looking.',
+          choices: [C('にんじんをあげます', 'ninjin o agemasu', 'incorrect'), C('{魚|さかな}をあげます', 'sakana o agemasu'), C('{水|みず}をあげます', 'mizu o agemasu', 'incorrect')],
+          accept: [{ re: YES + '(?:ねこ(?:は|わ|に))?さかな(?:お(?:あげます|やります)?|がほしい(?:です)?)?' + DESU, msg: 'You chose fish for the cat. Nicely spotted.', reply: P('にゃあ！', 'nyaa!', 'Meow!') }],
+          partial: [{ re: '(?:ねこに)?あげます', msg: 'You said “I will give”. Say what: さかなを あげます.' }],
+          wrong: [{ re: '(?:ねこ(?:に|は|わ))?(?:お?みず|にんじん)(?:お(?:あげます)?)?' + DESU, msg: 'The cat already has water and has no interest in carrots. It wants さかな (fish).' }]
+        },
+        {
+          id: 'n4', speaker: 'Tanaka-san', task: 'The rabbit is sniffing near the vegetable patch. Name the animal AND give it food.', effect: 'rabbit',
+          line: P('この{子|こ}は だれ？ なにを あげる？', 'kono ko wa dare? nani o ageru?', 'Who is this little one? What will you give?'),
+          hint: 'rabbit うさぎ + に (to) + carrot にんじん + を あげます.',
+          model: P('うさぎに にんじんを あげます', 'usagi ni ninjin o agemasu', 'I will give the rabbit a carrot'),
+          nudge: 'Use うさぎに, then the food, then をあげます.',
+          choices: [C('うさぎに にんじんを あげます', 'usagi ni ninjin o agemasu'), C('にんじんを あげます', 'ninjin o agemasu', 'partial'), C('{猫|ねこ}に {魚|さかな}を あげます', 'neko ni sakana o agemasu', 'incorrect')],
+          accept: [{ re: YES + 'うさぎに(?:は|わ)?にんじんお(?:あげます|あげる|やります)' + END, msg: 'A full sentence: who, what, and the action. Excellent.', reply: P('もぐもぐ。', 'mogumogu.', 'Munch munch.') }],
+          partial: [
+            { re: 'にんじん(?:お(?:あげます|あげる)?)?' + DESU, msg: 'The carrot is right. Now say who gets it: うさぎに にんじんを あげます.' },
+            { re: 'うさぎ(?:に|です)?', msg: 'Yes, it is a rabbit (うさぎ). Now add にんじんを あげます.' },
+            { re: 'にんじんおうさぎに(?:あげます)?', msg: 'Understood! Just add あげます at the end: うさぎに にんじんを あげます.' }
+          ]
+        },
+        {
+          id: 'n5', speaker: 'Tanaka-san', task: 'Report ONE thing you did. Use the past form, あげました.', effect: 'report',
+          line: P('おわりましたか？ なにを しましたか？', 'owarimashita ka? nani o shimashita ka?', 'All done? What did you do?'),
+          hint: 'Change あげます (give) to あげました (gave). Pick any animal you helped.',
+          model: P('{犬|いぬ}に {水|みず}を あげました', 'inu ni mizu o agemashita', 'I gave the dog water'),
+          nudge: 'Try: animal に + thing を + あげました.',
+          choices: [C('{犬|いぬ}に {水|みず}を あげました', 'inu ni mizu o agemashita'), C('うさぎに にんじんを あげました', 'usagi ni ninjin o agemashita'), C('{猫|ねこ}に {魚|さかな}を あげます', 'neko ni sakana o agemasu', 'partial')],
+          accept: [
+            { re: YES + '(?:いぬに(?:お)?みず|ねこにさかな|うさぎににんじん)お(?:あげ|やり)ました' + END, msg: 'Great report, in the past tense.', reply: P('たすかりました。ありがとう！', 'tasukarimashita. arigatou!', 'That was a big help. Thank you!') },
+            { re: '(?:いぬにみず|ねこにさかな|うさぎににんじん).*(?:と|そして)?(?:いぬにみず|ねこにさかな|うさぎににんじん)お(?:あげ|やり)ました', msg: 'Wow, you reported more than one. Very thorough.', reply: P('たすかりました。ありがとう！', 'tasukarimashita. arigatou!', 'That was a big help. Thank you!') }
+          ],
+          partial: [
+            { re: '(?:いぬにみず|ねこにさかな|うさぎににんじん)お(?:あげます|あげる)', msg: 'You said what you WILL do. It is finished now, so use あげました.' },
+            { re: '(?:(?:お)?みず|さかな|にんじん)おあげました', msg: 'You said what you gave. Add who got it: いぬに, ねこに or うさぎに.' }
+          ],
+          wrong: [{ re: '(?:いぬに(?:さかな|にんじん)|ねこに(?:みず|にんじん)|うさぎに(?:みず|さかな))おあげ(?:ました|ます)', msg: 'The grammar works, but that is not what happened. Dog: みず, cat: さかな, rabbit: にんじん.' }]
+        }
+      ]
+    },
+
+    /* ---------------------------------------------------------------- 3 */
+    {
+      id: 'station', title: 'At the train station', icon: '3',
+      goal: 'Find the train to Midori-machi (みどりまち) and understand the answer.',
+      words: [
+        P('すみません', 'sumimasen', 'excuse me'),
+        P('どの{電車|でんしゃ}', 'dono densha', 'which train'),
+        P('{二番線|にばんせん}', 'niban-sen', 'platform 2'),
+        P('{青|あお}い', 'aoi', 'blue')
+      ],
+      turns: [
+        {
+          id: 's1', speaker: 'Station worker', task: 'Ask which train you should take.',
+          line: P('こんにちは。どうしましたか？', 'konnichiwa. dou shimashita ka?', 'Hello. How can I help?'),
+          hint: '“which train” どの でんしゃ + に + “should I take?” のれば いいですか. Starting with すみません is polite.',
+          model: P('すみません、どの{電車|でんしゃ}に {乗|の}れば いいですか？', 'sumimasen, dono densha ni noreba ii desu ka?', 'Excuse me, which train should I take?'),
+          nudge: 'Ask with どの でんしゃ (which train).',
+          choices: [C('どの{電車|でんしゃ}に {乗|の}れば いいですか？', 'dono densha ni noreba ii desu ka?'), C('すみません、みどりまちは どの{電車|でんしゃ}ですか？', 'sumimasen, midorimachi wa dono densha desu ka?'), C('これを おねがいします', 'kore o onegaishimasu', 'incorrect')],
+          accept: [
+            { re: '(?:すみません)?(?:みどりまち(?:まで|に|へ|え)(?:いきたいんです(?:が|けど))?)?どのでんしゃに?のれば(?:いい(?:です)?(?:か)?)', msg: 'You asked which train to take. A very useful sentence anywhere in Japan.' },
+            { re: '(?:すみません)?(?:みどりまち(?:は|わ|まで(?:は|わ)?|いき(?:は|わ)?))?どのでんしゃですか', msg: 'Short and natural: “Which train is it?”' },
+            { re: '(?:すみません)?みどりまち(?:に|へ|え|まで)(?:は|わ)?どのでんしゃ(?:ですか|にのりますか)', msg: 'You asked which train goes to Midori-machi. Good.' }
+          ],
+          partial: [
+            { re: '(?:すみません)?(?:どの)?でんしゃ(?:ですか)?', msg: 'You asked about a train. Add どの (which): どのでんしゃですか.' },
+            { re: '(?:すみません)?みどりまち(?:ですか)?', msg: 'You named where you are going. Now ask: どのでんしゃですか.' },
+            { re: 'すみません', msg: 'You got their attention politely. Now ask your question.' }
+          ]
+        },
+        {
+          id: 's2', speaker: 'Station worker', task: 'Listen to the answer, then say which train or platform you will take.', effect: 'trains',
+          line: P('みどりまちですね。{二番線|にばんせん}の {青|あお}い {電車|でんしゃ}です。', 'midorimachi desu ne. niban-sen no aoi densha desu.', 'Midori-machi? It is the blue train on platform 2.'),
+          hideEnglish: true,
+          hint: 'Listen for a number (に = 2) and a colour (あおい = blue).',
+          model: P('{二番線|にばんせん}ですね', 'niban-sen desu ne', 'Platform 2, right?'),
+          nudge: 'Which number and colour did you hear?',
+          choices: [C('{一番線|いちばんせん}ですね', 'ichiban-sen desu ne', 'incorrect'), C('{二番線|にばんせん}ですね', 'niban-sen desu ne'), C('オレンジの {電車|でんしゃ}ですね', 'orenji no densha desu ne', 'incorrect')],
+          accept: [{ re: YES + '(?:' + PLATFORM + '(?:の)?(?:' + BLUE + ')?|' + BLUE + ')(?:ですね|ですか|です)?', msg: 'You understood: platform 2, the blue train.', reply: P('はい、そうです。', 'hai, sou desu.', 'Yes, that’s right.') }],
+          wrong: [{ re: '.*(?:いちばん|1ばん|おれんじ|あかい).*', msg: 'Not quite. The worker said にばんせん (platform 2) and あおい (blue).' }]
+        },
+        {
+          id: 's3', speaker: 'Station worker', task: 'Thank the station worker.', effect: 'board',
+          line: P('お{気|き}を つけて。', 'o-ki o tsukete.', 'Take care.'),
+          hint: '“thank you (polite)”.',
+          model: P('ありがとうございます', 'arigatou gozaimasu', 'Thank you'),
+          nudge: 'Say thank you.',
+          choices: [C('ありがとうございます', 'arigatou gozaimasu'), C('いただきます', 'itadakimasu', 'incorrect'), C('ありがとう', 'arigatou', 'partial')],
+          accept: [{ re: YES + '(?:どうも)?ありがとうございま(?:す|した)', msg: 'A polite thank-you. Your train is here!', reply: P('いってらっしゃい。', 'itterasshai.', 'Have a good trip.') }],
+          partial: [{ re: '(?:どうも)?ありがとう|どうも', msg: 'That is a casual thanks. With station staff, ありがとうございます is better.' }]
+        }
+      ]
+    },
+
+    /* ---------------------------------------------------------------- 4 */
+    {
+      id: 'phone', title: 'A call with Hana', icon: '4',
+      goal: 'Chat with Hana, a distant relative. Learn who is in her family and what they do.',
+      words: [
+        P('{母|はは}・お{母|かあ}さん', 'haha · okaasan', 'my mother · your/their mother'),
+        P('{父|ちち}・お{父|とう}さん', 'chichi · otousan', 'my father · your/their father'),
+        P('{姉|あね}・お{姉|ねえ}さん', 'ane · oneesan', 'my older sister · your/their older sister'),
+        P('{兄|あに}・お{兄|にい}さん', 'ani · oniisan', 'my older brother · your/their older brother'),
+        P('{妹|いもうと}・{妹|いもうと}さん', 'imouto · imoutosan', 'my younger sister · your/their younger sister'),
+        P('{看護師|かんごし}・{会社員|かいしゃいん}', 'kangoshi · kaishain', 'nurse · company employee'),
+        P('{先生|せんせい}・{学生|がくせい}', 'sensei · gakusei', 'teacher · student')
+      ],
+      note: 'Talking about YOUR OWN family to someone else, use the plain humble words (はは, ちち, あね). Talking about THEIR family, add respect (おかあさん, おとうさん, おねえさん, いもうとさん).',
+      turns: [
+        {
+          id: 'p1', speaker: 'Hana', task: 'Answer the phone: say you are well.',
+          line: P('もしもし、はなです。{元気|げんき}ですか？', 'moshimoshi, Hana desu. genki desu ka?', 'Hello, it’s Hana. How are you?'),
+          hint: 'Say “Yes, I’m well”.',
+          model: P('はい、{元気|げんき}です', 'hai, genki desu', 'Yes, I’m well'),
+          nudge: 'Say you are well: げんき.',
+          choices: [C('はい、{元気|げんき}です', 'hai, genki desu'), C('はい、{学生|がくせい}です', 'hai, gakusei desu', 'incorrect'), C('おやすみなさい', 'oyasumi nasai', 'incorrect')],
+          accept: [{ re: YES + '(?:もしもし)?' + YES + 'げんきです(?:よ)?(?:はなさん(?:は|わ))?', msg: 'You told Hana you are well.', reply: P('よかった！ わたしの {母|はは}は {看護師|かんごし}です。', 'yokatta! watashi no haha wa kangoshi desu.', 'I’m glad! My mother is a nurse.'), reveal: 'mother' }],
+          partial: [{ re: 'はい|げんき', msg: 'Understood. A fuller answer is はい、げんきです.' }]
+        },
+        {
+          id: 'p2', speaker: 'Hana', task: 'Ask Hana about the job of her father, older brother or younger sister. Use the respectful family word.',
+          line: P('わたしの かぞく、おぼえてね。', 'watashi no kazoku, oboete ne.', 'Get to know my family!'),
+          hint: '[family word]の おしごとは なんですか？ For HER family use おとうさん, おにいさん or いもうとさん.',
+          model: P('お{兄|にい}さんの お{仕事|しごと}は {何|なん}ですか？', 'oniisan no oshigoto wa nan desu ka?', 'What is your older brother’s job?'),
+          nudge: 'Ask with …のおしごとはなんですか.',
+          choices: [C('お{父|とう}さんの お{仕事|しごと}は {何|なん}ですか？', 'otousan no oshigoto wa nan desu ka?'), C('お{兄|にい}さんの お{仕事|しごと}は {何|なん}ですか？', 'oniisan no oshigoto wa nan desu ka?'), C('{妹|いもうと}さんの お{仕事|しごと}は {何|なん}ですか？', 'imoutosan no oshigoto wa nan desu ka?'), C('{兄|あに}の お{仕事|しごと}は {何|なん}ですか？', 'ani no oshigoto wa nan desu ka?', 'partial')],
+          accept: [
+            { re: '(?:はなさんの)?おとうさん(?:の(?:お)?しごと(?:は|わ)(?:な[んに](?:です)?(?:か)?)?|(?:は|わ)(?:な[んに]のしごと(?:お)?してい?ますか))', msg: 'You asked about her father, using the respectful お父さん.', reply: P('{父|ちち}は {会社員|かいしゃいん}です。', 'chichi wa kaishain desu.', 'My father is a company employee.'), reveal: 'father' },
+            { re: '(?:はなさんの)?おにいさん(?:の(?:お)?しごと(?:は|わ)(?:な[んに](?:です)?(?:か)?)?|(?:は|わ)(?:な[んに]のしごと(?:お)?してい?ますか))', msg: 'You asked about her older brother, using お兄さん.', reply: P('{兄|あに}は {先生|せんせい}です。', 'ani wa sensei desu.', 'My older brother is a teacher.'), reveal: 'brother' },
+            { re: '(?:はなさんの)?いもうとさん(?:の(?:お)?しごと(?:は|わ)(?:な[んに](?:です)?(?:か)?)?|(?:は|わ)(?:な[んに]のしごと(?:お)?してい?ますか))', msg: 'You asked about her younger sister, using 妹さん.', reply: P('{妹|いもうと}は {学生|がくせい}です。', 'imouto wa gakusei desu.', 'My younger sister is a student.'), reveal: 'sister' }
+          ],
+          partial: [
+            { re: '(?:ちち|あに|いもうと)の(?:お)?しごと(?:は|わ).*', msg: 'I understood the question, but ちち / あに / いもうと are for YOUR OWN family. For Hana’s, say おとうさん, おにいさん or いもうとさん.' },
+            { re: '(?:おとうさん|おにいさん|いもうとさん)(?:は|わ)?', msg: 'You named the person. Add the question: …のおしごとはなんですか.' },
+            { re: '(?:お)?しごと(?:は|わ)な[んに]ですか', msg: 'You asked “What is (the) job?” Say whose: おにいさんの …' }
+          ],
+          wrong: [{ re: 'おかあさん.*', msg: 'She just told you: her mother is a nurse (かんごし). Ask about someone else.' }]
+        },
+        {
+          id: 'p3', speaker: 'Hana', task: 'Check your family card: your older sister Emi is a nurse. Answer about YOUR sister.',
+          line: P('お{姉|ねえ}さんの お{仕事|しごと}は {何|なん}ですか？', 'oneesan no oshigoto wa nan desu ka?', 'What is your older sister’s job?'),
+          hint: 'She says お姉さん to be respectful. For your own sister, answer with あね.',
+          model: P('{姉|あね}は {看護師|かんごし}です', 'ane wa kangoshi desu', 'My older sister is a nurse'),
+          nudge: 'Start with あねは, then the job, then です.',
+          choices: [C('{姉|あね}は {看護師|かんごし}です', 'ane wa kangoshi desu'), C('お{姉|ねえ}さんは {看護師|かんごし}です', 'oneesan wa kangoshi desu', 'partial'), C('{姉|あね}は {学生|がくせい}です', 'ane wa gakusei desu', 'incorrect')],
+          accept: [{ re: YES + '(?:(?:わたしの)?(?:あね|あねのしごと)(?:は|わ))?かんごしです(?:よ)?', msg: 'You answered about your own sister correctly.', reply: P('かんごし！ {母|はは}と おなじですね。', 'kangoshi! haha to onaji desu ne.', 'A nurse! Same as my mother.') }],
+          partial: [
+            { re: '(?:わたしの)?おねえさん(?:は|わ)かんごしです', msg: 'The job is right. But お姉さん is for other people’s sisters. For yours, say あね.' },
+            { re: 'かんごし|(?:あね(?:は|わ))かんごし', msg: 'Right job. Finish the sentence politely with です.' }
+          ],
+          wrong: [{ re: '(?:(?:あね|おねえさん)(?:は|わ))?(?:がくせい|せんせい|かいしゃいん)です', msg: 'Good pattern, wrong job. Your card says Emi is a かんごし (nurse).' }]
+        },
+        {
+          id: 'p4', speaker: 'Hana', task: 'Say goodbye warmly.',
+          line: P('また {電話|でんわ}してね！', 'mata denwa shite ne!', 'Call me again!'),
+          hint: '“See you again” starts with また.',
+          model: P('はい、またね', 'hai, mata ne', 'Yes, see you'),
+          nudge: 'Say “see you” with また.',
+          choices: [C('はい、またね', 'hai, mata ne'), C('いただきます', 'itadakimasu', 'incorrect'), C('おはようございます', 'ohayou gozaimasu', 'incorrect')],
+          accept: [{ re: YES + '(?:うん)?(?:また(?:ね|でんわします(?:ね)?)?|じゃあ?(?:また)?ね?|さようなら|ばいばい)', msg: 'A friendly goodbye.', reply: P('またね！', 'mata ne!', 'See you!') }],
+          partial: [{ re: 'はい', msg: 'You agreed. Add またね (see you).' }]
+        }
+      ]
+    },
+
+    /* ---------------------------------------------------------------- 5 */
+    {
+      id: 'food', title: 'A little restaurant', icon: '5',
+      goal: 'Order one dish and answer the server’s question.',
+      words: [
+        P('これを お{願|ねが}いします', 'kore o onegaishimasu', 'This, please'),
+        P('ラーメン・おにぎり', 'raamen · onigiri', 'ramen · rice ball'),
+        P('お{飲|の}み{物|もの}', 'onomimono', 'a drink'),
+        P('お{茶|ちゃ}・お{水|みず}', 'ocha · omizu', 'tea · water')
+      ],
+      turns: [
+        {
+          id: 'f1', speaker: 'Server', task: 'Order one dish: ramen, a rice ball, or point and say “this, please”.', effect: 'order',
+          line: P('いらっしゃいませ！ ご{注文|ちゅうもん}は？', 'irasshaimase! gochuumon wa?', 'Welcome! What would you like?'),
+          hint: 'thing + を おねがいします. これ means “this”.',
+          model: P('これを お{願|ねが}いします', 'kore o onegaishimasu', 'This, please'),
+          nudge: 'Name a dish (or これ), then をおねがいします.',
+          choices: [C('これを お{願|ねが}いします', 'kore o onegaishimasu'), C('ラーメンを ください', 'raamen o kudasai'), C('おにぎりを お{願|ねが}いします', 'onigiri o onegaishimasu'), C('これは {何|なん}ですか', 'kore wa nan desu ka', 'partial')],
+          accept: [
+            { re: '(?:すみません)?(?:これ|こちら)お?' + PLEASE, msg: 'You ordered by pointing. Easy and natural.', reply: P('はい、おすすめの カレーですね。', 'hai, osusume no karee desu ne.', 'Sure, our recommended curry.'), food: 'curry' },
+            { re: '(?:すみません)?(?:らめん|らあめん|らーめん)(?:お?(?:ひとつ)?' + PLEASE + ')', msg: 'You ordered ramen.', reply: P('はい、ラーメンですね。', 'hai, raamen desu ne.', 'Sure, ramen.'), food: 'ramen' },
+            { re: '(?:すみません)?おにぎり(?:お?(?:ひとつ)?' + PLEASE + ')', msg: 'You ordered a rice ball.', reply: P('はい、おにぎりですね。', 'hai, onigiri desu ne.', 'Sure, a rice ball.'), food: 'onigiri' }
+          ],
+          partial: [
+            { re: 'これ(?:は|わ)なんですか', msg: 'You asked “What is this?” — a great question. To order it, say これをおねがいします.' },
+            { re: '(?:これ|らめん|らあめん|らーめん|おにぎり)(?:です)?', msg: 'You named it. To order, add をおねがいします.' },
+            { re: PLEASE, msg: 'You said “please”. Say what you want first: これを …' }
+          ]
+        },
+        {
+          id: 'f2', speaker: 'Server', task: 'Answer the question: would you like a drink? Choose tea, water, or no thank you.', effect: 'drink',
+          line: P('お{飲|の}み{物|もの}は いかがですか？', 'onomimono wa ikaga desu ka?', 'Would you like a drink?'),
+          hint: 'Order it the same way (お水を おねがいします), or say いいえ、だいじょうぶです (no, I’m fine).',
+          model: P('お{水|みず}を お{願|ねが}いします', 'omizu o onegaishimasu', 'Water, please'),
+          nudge: 'Ask for おちゃ or おみず, or decline politely.',
+          choices: [C('お{水|みず}を お{願|ねが}いします', 'omizu o onegaishimasu'), C('お{茶|ちゃ}を ください', 'ocha o kudasai'), C('いいえ、{大丈夫|だいじょうぶ}です', 'iie, daijoubu desu'), C('いただきます', 'itadakimasu', 'incorrect')],
+          accept: [
+            { re: YES + '(?:じゃあ?)?(?:お)?みず(?:お?' + PLEASE + ')', msg: 'You asked for water, using the word you learned with the dog.', reply: P('はい、お{水|みず}ですね。', 'hai, omizu desu ne.', 'Sure, water.'), drink: 'water' },
+            { re: YES + '(?:じゃあ?)?おちゃ(?:お?' + PLEASE + ')', msg: 'You asked for tea.', reply: P('はい、お{茶|ちゃ}ですね。', 'hai, ocha desu ne.', 'Sure, tea.'), drink: 'tea' },
+            { re: '(?:いいえ)?(?:けっこうです|だいじょうぶです)', msg: 'A polite “no, thank you”.', reply: P('かしこまりました。', 'kashikomarimashita.', 'Certainly.'), drink: 'none' }
+          ],
+          partial: [{ re: '(?:お)?みず|おちゃ|いいえ|はい', msg: 'I got the idea. Make it polite: お水をおねがいします, or いいえ、だいじょうぶです.' }]
+        },
+        {
+          id: 'f3', speaker: 'Server', task: 'Your meal arrives. What do you say now? (Think back to breakfast.)', effect: 'served',
+          line: P('おまたせしました。どうぞ。', 'omatase shimashita. douzo.', 'Sorry for the wait. Here you are.'),
+          hint: 'The same phrase you said before breakfast.',
+          model: P('いただきます', 'itadakimasu', 'said before eating'),
+          nudge: 'Use the before-eating phrase.',
+          choices: [C('ごちそうさまでした', 'gochisousama deshita', 'incorrect'), C('いただきます', 'itadakimasu'), C('もしもし', 'moshimoshi', 'incorrect')],
+          accept: [{ re: '(?:ありがとう(?:ございます)?)?いただきます', msg: 'You remembered it from breakfast!', reply: P('ごゆっくり。', 'goyukkuri.', 'Enjoy your meal.') }],
+          wrong: [{ re: 'ごちそうさま(?:でした)?', msg: 'Save that for after you finish. Before eating: いただきます.' }]
+        }
+      ]
+    },
+
+    /* ---------------------------------------------------------------- 6 */
+    {
+      id: 'evening', title: 'End of the day', icon: '6',
+      goal: 'Remember two things from the day, then tuck Mochi in.',
+      words: [P('おやすみ', 'oyasumi', 'good night')],
+      turns: [
+        {
+          id: 'e1', speaker: 'Mochi', task: 'Before bed you pick up your toothbrush. Say what you do.', effect: 'brush',
+          line: P('ねるまえに、なにをしますか？', 'neru mae ni, nani o shimasu ka?', 'What do you do before bed?'),
+          hint: 'You said this first thing in the morning.',
+          model: P('{歯|は}を{磨|みが}きます', 'ha o migakimasu', 'I brush my teeth'),
+          nudge: 'Remember your morning routine.',
+          choices: [C('{朝|あさ}ごはんを{作|つく}ります', 'asagohan o tsukurimasu', 'incorrect'), C('{歯|は}を{磨|みが}きます', 'ha o migakimasu'), C('{水|みず}をあげます', 'mizu o agemasu', 'incorrect')],
+          accept: [{ re: YES + 'はお?(?:みがきます|みがく)' + END, msg: 'You remembered it. Well done.', reply: P('ぴかぴか！', 'pikapika!', 'Sparkly!') }],
+          partial: [{ re: 'はお?|みがきます', msg: 'Almost: put both parts together, はを + みがきます.' }]
+        },
+        {
+          id: 'e2', speaker: 'Mochi', task: 'Say good night to Mochi.', effect: 'sleep',
+          line: P('ねむいです…', 'nemui desu…', 'I’m sleepy…'),
+          hint: 'The night-time partner of おはよう.',
+          model: P('おやすみ', 'oyasumi', 'Good night'),
+          nudge: 'Say good night.',
+          choices: [C('おやすみ', 'oyasumi'), C('おはよう', 'ohayou', 'incorrect'), C('いただきます', 'itadakimasu', 'incorrect')],
+          accept: [{ re: 'おやすみ(?:なさい)?(?:もち)?', msg: 'Good night. おやすみなさい is the polite version.', reply: P('おやすみ…', 'oyasumi…', 'Good night…') }],
+          wrong: [{ re: 'おはよう?(?:ございます)?', msg: 'That is “good morning”. At bedtime, say おやすみ.' }]
+        }
+      ]
+    }
+  ];
+
+  // Family charts used on the phone call. Jobs marked `reveal` start hidden.
+  const FAMILY = {
+    hana: [
+      { id: 'mother', rel: 'mother', name: 'Keiko', hers: '{母|はは}', yours: 'お{母|かあ}さん', job: '{看護師|かんごし} (nurse)' },
+      { id: 'father', rel: 'father', name: 'Makoto', hers: '{父|ちち}', yours: 'お{父|とう}さん', job: '{会社員|かいしゃいん} (company employee)' },
+      { id: 'brother', rel: 'older brother', name: 'Ren', hers: '{兄|あに}', yours: 'お{兄|にい}さん', job: '{先生|せんせい} (teacher)' },
+      { id: 'sister', rel: 'younger sister', name: 'Mio', hers: '{妹|いもうと}', yours: '{妹|いもうと}さん', job: '{学生|がくせい} (student)' }
+    ],
+    you: { rel: 'older sister', name: 'Emi', mine: '{姉|あね}', theirs: 'お{姉|ねえ}さん', job: '{看護師|かんごし} (nurse)' }
+  };
+
+  // Dragon stages. A perfect day earns 200+ points, so "Young dragon" is reachable on day one.
+  const STAGES = [
+    { id: 'egg', name: 'Egg', at: 0 },
+    { id: 'hatchling', name: 'Hatchling', at: 40 },
+    { id: 'young', name: 'Young dragon', at: 150 },
+    { id: 'sky', name: 'Sky dragon', at: 360 }
+  ];
+
+  // English meanings for the suggested-phrase buttons (key = the phrase without furigana).
+  const MEANINGS = {
+    'にんじんを あげます': 'I will give a carrot',
+    'おはよう': 'Good morning (casual)',
+    'おやすみ': 'Good night',
+    'ありがとう': 'Thanks (casual)',
+    '歯を磨きます': 'I brush my teeth',
+    '顔を洗います': 'I wash my face',
+    '歯を食べます': 'I eat teeth',
+    '朝ごはんを作ります': 'I make breakfast',
+    '朝ごはんを食べます': 'I eat breakfast',
+    'いただきます': '(said before eating)',
+    'ごちそうさまでした': '(said after eating)',
+    'すみません': 'Excuse me',
+    'おはようございます': 'Good morning (polite)',
+    'おやすみなさい': 'Good night (polite)',
+    '水をあげます': 'I will give water',
+    '魚をあげます': 'I will give fish',
+    'にんじんをあげます': 'I will give a carrot',
+    'うさぎに にんじんを あげます': 'I will give the rabbit a carrot',
+    '猫に 魚を あげます': 'I will give the cat fish',
+    '犬に 水を あげました': 'I gave the dog water',
+    'うさぎに にんじんを あげました': 'I gave the rabbit a carrot',
+    'どの電車に 乗れば いいですか？': 'Which train should I take?',
+    'すみません、みどりまちは どの電車ですか？': 'Excuse me, which train is for Midori-machi?',
+    'これを おねがいします': 'This, please',
+    '一番線ですね': 'Platform 1, right?',
+    '二番線ですね': 'Platform 2, right?',
+    'オレンジの 電車ですね': 'The orange train, right?',
+    'ありがとうございます': 'Thank you (polite)',
+    'はい、元気です': 'Yes, I’m well',
+    'はい、学生です': 'Yes, I’m a student',
+    'お父さんの お仕事は 何ですか？': 'What is your father’s job?',
+    'お兄さんの お仕事は 何ですか？': 'What is your older brother’s job?',
+    '妹さんの お仕事は 何ですか？': 'What is your younger sister’s job?',
+    '兄の お仕事は 何ですか？': 'What is MY older brother’s job?',
+    '姉は 看護師です': 'My older sister is a nurse',
+    'お姉さんは 看護師です': 'Your older sister is a nurse',
+    '姉は 学生です': 'My older sister is a student',
+    'はい、またね': 'Yes, see you',
+    'これを お願いします': 'This, please',
+    'ラーメンを ください': 'Ramen, please',
+    'おにぎりを お願いします': 'A rice ball, please',
+    'これは 何ですか': 'What is this?',
+    'お水を お願いします': 'Water, please',
+    'お茶を ください': 'Tea, please',
+    'いいえ、大丈夫です': 'No, I’m fine',
+    'もしもし': 'Hello (on the phone)'
+  };
+
+  const api = { SCENES, FAMILY, STAGES, MEANINGS };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Content = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* readings.js — romaji added after Japanese that appears inside English
+ * feedback, hints and task text (hidden when romaji is turned off). */
+(function (root) {
+  'use strict';
+  const R = {
+    'おはようございます': 'ohayou gozaimasu', 'おはよう': 'ohayou', 'おやすみなさい': 'oyasumi nasai', 'おやすみ': 'oyasumi',
+    'はをみがきます': 'ha o migakimasu', 'はを': 'ha o', 'は': 'ha', 'を': 'o', 'みがきます': 'migakimasu', 'みがく': 'migaku',
+    'たべます': 'tabemasu', 'あさごはんを': 'asagohan o', 'あさごはん': 'asagohan', 'つくります': 'tsukurimasu',
+    'いただきます': 'itadakimasu', 'ございます': 'gozaimasu', 'みずをあげます': 'mizu o agemasu',
+    'いぬに みずを あげます': 'inu ni mizu o agemasu', 'みず': 'mizu', 'さかなを あげます': 'sakana o agemasu', 'さかな': 'sakana',
+    'にんじんを あげます': 'ninjin o agemasu', 'うさぎに にんじんを あげます': 'usagi ni ninjin o agemasu',
+    'うさぎに': 'usagi ni', 'うさぎ': 'usagi', 'にんじん': 'ninjin', 'をあげます': 'o agemasu', 'あげます': 'agemasu',
+    'あげました': 'agemashita', 'いぬに': 'inu ni', 'ねこに': 'neko ni', 'に': 'ni',
+    'どのでんしゃですか': 'dono densha desu ka', 'どの でんしゃ': 'dono densha', 'どの': 'dono', 'でんしゃ': 'densha',
+    'のれば いいですか': 'noreba ii desu ka', 'にばんせん': 'niban-sen', 'あおい': 'aoi',
+    'ありがとうございます': 'arigatou gozaimasu', 'げんき': 'genki', 'はい、げんきです': 'hai, genki desu',
+    'おとうさん': 'otousan', 'おにいさん': 'oniisan', 'おねえさん': 'oneesan', 'いもうとさん': 'imoutosan',
+    'おかあさん': 'okaasan', 'ちち': 'chichi', 'あに': 'ani', 'いもうと': 'imouto', 'はは': 'haha', 'あね': 'ane',
+    'あねは': 'ane wa', 'です': 'desu', 'かんごし': 'kangoshi', 'おにいさんの': 'oniisan no',
+    'おしごとはなんですか': 'oshigoto wa nan desu ka', 'のおしごとはなんですか': 'no oshigoto wa nan desu ka',
+    'の おしごとは なんですか': 'no oshigoto wa nan desu ka', 'また': 'mata', 'またね': 'mata ne',
+    'これ': 'kore', 'これをおねがいします': 'kore o onegaishimasu', 'をおねがいします': 'o onegaishimasu',
+    'お水をおねがいします': 'omizu o onegaishimasu', 'お水を おねがいします': 'omizu o onegaishimasu',
+    'いいえ、だいじょうぶです': 'iie, daijoubu desu', 'おちゃ': 'ocha', 'おみず': 'omizu',
+    'みずを あげます': 'mizu o agemasu', 'を あげます': 'o agemasu', 'すみません': 'sumimasen',
+    'を おねがいします': 'o onegaishimasu', 'これを': 'kore o',
+    'お父さん': 'otousan', 'お兄さん': 'oniisan', '妹さん': 'imoutosan', 'お姉さん': 'oneesan'
+  };
+  // A run of Japanese, allowing spaces and 、 inside it.
+  const RUN = /[ぁ-んァ-ヶー一-龠](?:[ぁ-んァ-ヶー一-龠、 ]*[ぁ-んァ-ヶー一-龠])?/g;
+  const api = {
+    table: R, RUN,
+    annotate: html => html.replace(RUN, m => R[m] ? `${m}<span class="romaji"> (${R[m]})</span>` : m)
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Readings = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+  <script>
+/* art.js — all pictures are original SVG drawn in code. No image files. */
+(function () {
+  'use strict';
+  const INK = '#4a4038';
+  const el = (tag, attrs) => `<${tag} ${Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(' ')}/>`;
+  const rect = (x, y, w, h, fill, rx = 0, extra = {}) => el('rect', { x, y, width: w, height: h, fill, rx, ...extra });
+  const circle = (cx, cy, r, fill, extra = {}) => el('circle', { cx, cy, r, fill, ...extra });
+  const oval = (cx, cy, rx, ry, fill, extra = {}) => el('ellipse', { cx, cy, rx, ry, fill, ...extra });
+  const path = (d, fill, extra = {}) => el('path', { d, fill, ...extra });
+  const line = (d, stroke = INK, w = 2) => path(d, 'none', { stroke, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  const text = (x, y, s, size = 14, fill = INK) => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" fill="${fill}">${s}</text>`;
+  const g = (inner, transform, cls) => `<g${transform ? ` transform="${transform}"` : ''}${cls ? ` class="${cls}"` : ''}>${inner}</g>`;
+  const eyes = (x1, x2, y, r = 3) => circle(x1, y, r, INK) + circle(x2, y, r, INK) +
+    circle(x1 + 1, y - 1, r / 3, '#fff') + circle(x2 + 1, y - 1, r / 3, '#fff');
+
+  /* ---------- Dragon ---------- */
+  function dragon(stage, asleep) {
+    const body = '#9dbb8f', belly = '#f6e7c4', leaf = '#6f9468', blush = '#e7a48b';
+    const face = (x1, x2, y) => (asleep
+      ? line(`M${x1 - 4} ${y}q4 4 8 0`) + line(`M${x2 - 4} ${y}q4 4 8 0`)
+      : eyes(x1, x2, y, 4)) +
+      oval(x1 - 7, y + 9, 5, 3, blush) + oval(x2 + 7, y + 9, 5, 3, blush) +
+      line(`M${(x1 + x2) / 2 - 5} ${y + 9}q5 5 10 0`);
+    let art = oval(80, 146, 48, 7, 'rgba(74,64,56,.12)');
+
+    if (stage === 'egg') {
+      art += g(
+        path('M80 34C108 34 124 80 124 104c0 27-20 42-44 42s-44-15-44-42c0-24 16-70 44-70z', '#f4ead2', { stroke: '#cdb98f', 'stroke-width': 2 }) +
+        path('M58 74q12-14 18 2q-12 12-18-2z', body) + path('M96 100q16-8 16 10q-14 6-16-10z', body) +
+        path('M62 118q10-6 14 6q-10 8-14-6z', '#d98f6f') + circle(96, 66, 5, '#8fa9bf'), '', 'wobble');
+    } else {
+      const big = stage !== 'hatchling';
+      let d = '';
+      if (big) {
+        const wing = stage === 'sky' ? '#8fa9bf' : '#b7cfe0';
+        const span = stage === 'sky' ? 'M52 80C20 34 2 46 4 78q14-8 18 6q12-8 16 6q8-6 18 4z' : 'M54 86C34 56 16 60 14 84q10-6 14 4q10-6 14 6q6-4 14 2z';
+        d += g(path(span, wing) + g(path(span, wing), 'translate(160 0) scale(-1 1)'), '', 'flap');
+      }
+      // tail with a leaf tip
+      d += line('M106 126q34 8 34-24', body, 11) + path('M140 104q-16-10 0-28q16 18 0 28z', leaf);
+      d += oval(80, big ? 112 : 120, big ? 34 : 30, big ? 32 : 25, body) + oval(80, big ? 119 : 124, big ? 21 : 18, big ? 23 : 17, belly);
+      d += oval(64, 142, 12, 7, body) + oval(96, 142, 12, 7, body);
+      const hy = big ? 62 : 82;
+      d += path(`M54 ${hy - 12}q-22-6-22-30q24 0 32 20z`, leaf) + path(`M106 ${hy - 12}q22-6 22-30q-24 0-32 20z`, leaf);
+      if (big) d += path(`M68 ${hy - 28}l6-18l6 18z`, '#e9c78a') + path(`M82 ${hy - 28}l8-16l4 19z`, '#e9c78a');
+      d += oval(80, hy, 36, 32, body) + face(66, 94, hy - 2);
+      if (!big) d += path('M52 62l8-14l8 8l10-14l10 13l10-8l8 16q-28-12-54-1z', '#f4ead2', { stroke: '#cdb98f', 'stroke-width': 1.5 });
+      if (stage === 'sky') {
+        d += circle(80, hy - 20, 5, '#d98f6f') +
+          g(path('M18 128q4-14 18-9q8-12 20 0q14 0 8 12H26q-10 2-8-3z', '#fffaf0') , '', 'drift') +
+          g(path('M112 32q3-10 13-7q6-9 15 0q10 0 6 9h-28q-8 1-6-2z', '#fffaf0'), '', 'drift');
+      }
+      art += g(d, '', 'breathe');
+    }
+    if (asleep) art += text(134, 46, 'z z', 18, '#6c89a3');
+    return `<svg viewBox="0 0 160 160" role="img" aria-label="Your dragon Mochi, ${stage} stage${asleep ? ', sleeping' : ''}">${art}</svg>`;
+  }
+
+  /* ---------- People and animals ---------- */
+  function person(x, y, shirt, hair, extra = '') {
+    return g(
+      path('M-22 62q0-34 22-34t22 34z', shirt) + circle(0, 10, 21, '#f2cfae') +
+      path('M-22 8q0-27 22-27t22 27q-12-2-20-14q-8 12-24 14z', hair) +
+      eyes(-7, 7, 12, 2.2) + line('M-5 20q5 4 10 0') + extra, `translate(${x} ${y})`);
+  }
+  function dog() {
+    return oval(0, 20, 24, 18, '#d9a86c') + circle(0, -6, 19, '#d9a86c') +
+      oval(-18, -6, 7, 15, '#9a6b45') + oval(18, -6, 7, 15, '#9a6b45') + oval(0, 2, 10, 8, '#f6e7c4') +
+      eyes(-7, 7, -10, 2.5) + circle(0, -1, 3.5, INK) + line('M22 24q14-2 12-16', '#d9a86c', 6);
+  }
+  function cat() {
+    return oval(0, 20, 20, 19, '#9b9aa0') + path('M-17-12l-2-22l16 12zM17-12l2-22l-16 12z', '#9b9aa0') +
+      circle(0, -6, 18, '#9b9aa0') + eyes(-7, 7, -8, 2.5) + path('M-3-2h6l-3 4z', '#d98f6f') +
+      line('M-10 1l-14-2M-10 4l-14 4M10 1l14-2M10 4l14 4', INK, 1) + line('M18 30q20 0 14-24', '#9b9aa0', 6);
+  }
+  function rabbit() {
+    return oval(-8, -32, 6, 20, '#f7f1e8') + oval(8, -32, 6, 20, '#f7f1e8') + oval(-8, -32, 2.5, 13, '#eab7a6') + oval(8, -32, 2.5, 13, '#eab7a6') +
+      oval(0, 22, 20, 17, '#f7f1e8') + circle(0, -4, 17, '#f7f1e8') + eyes(-6, 6, -6, 2.5) + path('M-3 1h6l-3 4z', '#d98f6f') + circle(20, 26, 7, '#fff');
+  }
+  const bowl = (x, content) => g(path('M-20 0h40l-6 14h-28z', '#c9785a') + oval(0, 0, 20, 4, '#a85f45') + (content || ''), `translate(${x} 176)`);
+  const carrot = (x, y) => path(`M${x} ${y}l26-8l-20 18z`, '#e08a4b') + path(`M${x + 2} ${y}q-12-12-4-14q4 6 4 14q-14-2-13 5q8 2 13-5z`, '#6f9468');
+  const fish = (x, y) => g(oval(0, 0, 13, 7, '#8fa9bf') + path('M11 0l11-8v16z', '#8fa9bf') + circle(-6, -2, 1.5, INK), `translate(${x} ${y})`);
+
+  /* ---------- Scenes (400 x 220) ---------- */
+  const room = (wall, floor) => rect(-300, -20, 1000, 260, wall) + rect(-300, 165, 1000, 75, floor) +
+    line('M-300 165h1000', '#b89b76', 3) + line('M80 165l-30 55M200 165v55M320 165l30 55', '#c9ad86', 1.5);
+  const windowArt = (x, sky, orb) => rect(x, 25, 110, 85, sky, 8, { stroke: '#a9825f', 'stroke-width': 6 }) + orb +
+    line(`M${x + 55} 25v85M${x} 68h110`, '#a9825f', 4);
+
+  const scenes = {
+    morning(f) {
+      let s = room('#f7ead3', '#dcc29c') + windowArt(35, '#cfe3ee', circle(75, 88, 17, '#f4c76b'));
+      s += rect(190, 40, 70, 56, '#fffaf0', 6) + text(225, 65, 'あさ', 20) + text(225, 86, 'morning', 11);
+      s += person(300, 90, '#8fa9bf', '#5b4436',
+        f.brush ? line('M6 22l30 8', '#d98f6f', 4) + rect(3, 17, 9, 5, '#fff', 2) : '');
+      s += rect(150, 150, 210, 12, '#a9825f', 4) + rect(165, 162, 8, 45, '#a9825f') + rect(337, 162, 8, 45, '#a9825f');
+      if (f.breakfast) {
+        s += path('M180 136h36l-5 14h-26z', '#8fa9bf') + oval(198, 136, 18, 7, '#fffdf7');
+        s += path('M232 138h30l-4 12h-22z', '#c9785a') + oval(247, 138, 15, 4, '#d9b26c');
+        s += g(line('M192 122q-6-8 0-16M206 122q-6-8 0-16M247 126q-6-8 0-16', '#bfae98', 2.5), '', 'drift');
+      }
+      if (f.eat) s += line('M270 148l34-6M270 152l34-4', '#7a5a3e', 2.5);
+      return s;
+    },
+    neighbor(f) {
+      let s = rect(-300, -20, 1000, 260, '#d6e8ee') + path('M-300 120H0q100-40 200-5t200-10H700V240H-300z', '#b5cca3') + rect(-300, 165, 1000, 75, '#a4bf92');
+      for (let x = -264; x < 660; x += 34) s += rect(x, 100, 9, 48, '#efe0c2', 3);
+      s += rect(-300, 112, 1000, 7, '#efe0c2') + person(45, 80, '#d98f6f', '#8d8a86', line('M-9 10h7M2 10h7', INK, 1));
+      s += g(dog(), 'translate(135 145)', f.dog ? 'hop' : '') + bowl(135, f.dog ? oval(0, 0, 16, 3, '#8ccbe0') : '');
+      s += g(cat(), 'translate(230 145)', f.cat ? 'hop' : '') + bowl(230, f.cat ? fish(0, -3) : '');
+      if (!f.cat) s += g(fish(0, 0), 'translate(268 112)', 'drift') + line('M262 122l-8 10', '#bfae98', 1.5);
+      s += g(rabbit(), 'translate(325 148)', f.rabbit ? 'hop' : '') + (f.rabbit ? carrot(308, 180) : '');
+      s += path('M360 196q10-24 20 0z', '#6f9468') + path('M376 204q10-20 18 0z', '#6f9468');
+      s += text(135, 212, 'いぬ', 13) + text(230, 212, 'ねこ', 13) + text(325, 212, 'うさぎ', 13);
+      return s;
+    },
+    station(f) {
+      let s = rect(-300, -20, 1000, 260, '#dbe9ee') + path('M-300 100H0l70-45l60 35l80-55l90 60l100-30H700V240H-300z', '#b5cca3');
+      const train = (y, color, num, moving) => g(
+        rect(0, y, 190, 40, color, 10) + [14, 54, 94, 134].map(x => rect(x, y + 8, 28, 17, '#fffaf0', 4)).join('') +
+        circle(30, y + 42, 6, INK) + circle(160, y + 42, 6, INK) + text(176, y + 29, num, 16, '#fff'), 'translate(195 0)', moving);
+      s += train(56, '#cf7f55', '1', '') + train(116, '#5f83a8', '2', f.board ? 'arrive' : '');
+      s += rect(-300, 165, 1000, 75, '#cfc3ae') + line('M-300 172h1000', '#e9c78a', 5);
+      s += rect(18, 24, 128, 40, '#fffaf0', 6, { stroke: '#6f9468', 'stroke-width': 4 }) + text(82, 42, 'ひまわり駅', 14) + text(82, 57, 'Himawari Station', 10);
+      s += rect(75, 64, 6, 101, '#8d8a86');
+      s += person(45, 118, '#54688a', '#3e332b', rect(-23, -22, 46, 10, '#3d4d69', 4));
+      if (f.trains) s += rect(330, 92, 62, 20, '#fff4c9', 6) + text(361, 106, '② here', 12);
+      return s + person(135, 130, '#8fa9bf', '#5b4436');
+    },
+    phone() {
+      let s = room('#e6ecdf', '#d3bd9b') + windowArt(145, '#f3d9bd', circle(225, 55, 13, '#f4c76b'));
+      s += person(70, 105, '#8fa9bf', '#5b4436', rect(16, -2, 11, 30, '#4a4038', 5));
+      s += rect(280, 32, 100, 112, '#fffaf0', 18, { stroke: '#c9785a', 'stroke-width': 4 }) +
+        person(330, 55, '#a4bf92', '#3e332b', path('M-21 8q-6 30 6 34v-30zM21 8q6 30-6 34v-30z', '#3e332b')) + text(330, 137, 'はな (Hana)', 12);
+      s += g(line('M112 98q12 10 0 24M124 90q20 18 0 40', '#c9785a', 3), '', 'pulse');
+      return s;
+    },
+    food(f) {
+      let s = room('#f3dfc4', '#b98d68');
+      s += rect(60, 0, 280, 14, '#8b5e43');
+      for (let i = 0; i < 4; i++) s += rect(70 + i * 66, 12, 60, 46, '#5f7896', 3) + text(100 + i * 66, 43, ['ご', 'は', 'ん', 'や'][i], 22, '#fffaf0');
+      s += person(200, 75, '#c9785a', '#3e332b', rect(-23, -16, 46, 9, '#fffaf0', 3));
+      s += rect(30, 140, 340, 16, '#8b5e43', 5) + rect(45, 156, 310, 64, '#a9825f');
+      if (f.served) {
+        const meals = {
+          ramen: path('M115 118h70q-4 24-35 24t-35-24z', '#5f7896') + oval(150, 118, 35, 7, '#e9c78a') + circle(140, 116, 6, '#fff') + rect(152, 108, 14, 10, '#6f9468', 2) + line('M168 112l30-22M162 112l28-26', '#7a5a3e', 2.5),
+          onigiri: oval(150, 138, 38, 6, '#fffaf0') + path('M150 102q8 0 24 30q2 6-6 6h-36q-8 0-6-6q16-30 24-30z', '#fffdf7') + rect(141, 122, 18, 16, '#3f4d3c', 2),
+          curry: oval(150, 135, 46, 10, '#fffaf0') + path('M112 134q4-20 34-12v14z', '#fffdf7') + path('M146 122q38-4 42 12q-18 8-42 2z', '#c98a3c')
+        };
+        s += meals[f.food || 'curry'];
+        s += g(line('M142 96q-6-8 0-16M160 96q-6-8 0-16', '#fff', 2.5), '', 'drift');
+      }
+      if (f.drink === 'water') s += path('M238 112h26l-3 28h-20z', '#cfe3ee', { stroke: '#8fa9bf', 'stroke-width': 2 });
+      if (f.drink === 'tea') s += path('M236 118h30l-4 22h-22z', '#a4bf92') + oval(251, 118, 15, 4, '#b7a24f');
+      return s;
+    },
+    evening(f) {
+      let s = room('#59657f', '#7d6a62') + windowArt(145, '#313c5c', circle(225, 52, 14, '#f7e7ae') + circle(218, 47, 12, '#313c5c') + circle(165, 45, 2, '#fff') + circle(180, 90, 1.5, '#fff') + circle(235, 95, 2, '#fff'));
+      s += rect(40, 158, 200, 44, '#d98f6f', 16) + rect(48, 150, 58, 26, '#fff4df', 10) + rect(100, 162, 140, 40, '#c9785a', 16);
+      s += rect(318, 118, 8, 72, '#a9825f') + path('M298 120l12-34h24l12 34z', '#f4d28a') + circle(322, 122, 40, 'rgba(244,210,138,.18)');
+      if (f.brush && !f.sleep) s += person(270, 112, '#8fa9bf', '#5b4436', line('M6 22l30 8', '#d98f6f', 4));
+      if (f.sleep) s += circle(78, 152, 17, '#f2cfae') + path('M60 152q0-22 18-22t18 22q-18-14-36 0z', '#5b4436') + line('M68 155q4 3 8 0M82 155q4 3 8 0') + text(115, 130, 'z z z', 16, '#f7e7ae');
+      return s;
+    }
+  };
+
+  function scene(id, flags) {
+    return `<svg viewBox="0 0 400 220" role="img" aria-label="Illustration: ${id} scene" preserveAspectRatio="xMidYMid meet">${scenes[id](flags || {})}</svg>`;
+  }
+
+  window.Art = { dragon, scene };
+})();
+</script>
+  <script>
+/* game.js — game state, saving, scoring and screen drawing.
+ *
+ * Flow: title -> (scene intro -> turns) x 6 -> summary.
+ * `state` is saved to localStorage after every change. Each render() call
+ * redraws the screen from `state`, plus `view` (what is on screen right now).
+ */
+(function () {
+  'use strict';
+  const { SCENES, FAMILY, STAGES, MEANINGS } = window.Content;
+  const { judge } = window.Matcher;
+  const { dragon, scene: sceneArt } = window.Art;
+  const annotate = window.Readings.annotate;
+  const SAVE_KEY = 'nihongoDayQuest.v1';
+  const POINTS_PER_LEVEL = 30;
+
+  /* ---------- Saving ---------- */
+  const freshDay = () => ({
+    phase: 'title', scene: 0, turn: 0, attempts: 0, hintUsed: false,
+    flags: {}, reveals: [], log: [], dayPoints: 0
+  });
+  const freshState = () => ({ version: 1, points: 0, days: 0, romaji: true, meanings: false, day: freshDay() });
+  let storageWorks = true;
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+      const d = saved && saved.day;
+      const valid = saved && saved.version === 1 && Number.isFinite(saved.points) && d &&
+        Array.isArray(d.log) && SCENES[d.scene] && SCENES[d.scene].turns[d.turn];
+      if (valid) return saved;
+    } catch (e) { /* no storage, or damaged save: start fresh */ }
+    return freshState();
+  }
+  function save() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+    catch (e) { storageWorks = false; }
+  }
+
+  let state = load();
+  let view = 'title';      // 'title' | 'intro' | 'turn' | 'summary'
+  let feedback = null;     // result of the last answer, shown under the question
+  let done = null;         // the turn just finished (kept on screen until "Continue")
+  let hintOpen = false;
+
+  /* ---------- Small helpers ---------- */
+  const $ = sel => document.querySelector(sel);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ruby = s => esc(s).replace(/\{([^|}]+)\|([^}]+)\}/g, '<ruby>$1<rp>(</rp><rt>$2</rt><rp>)</rp></ruby>');
+  const plain = s => s.replace(/\{([^|}]+)\|[^}]+\}/g, '$1');
+  const stageFor = pts => STAGES.reduce((best, s) => (pts >= s.at ? s : best), STAGES[0]);
+  const levelFor = pts => Math.floor(pts / POINTS_PER_LEVEL) + 1;
+  const phrase = (p, showEn = true) =>
+    `<div class="jp" lang="ja">${ruby(p.jp)}</div><div class="romaji">${esc(p.romaji)}</div>` +
+    (showEn ? `<div class="en">${esc(p.en)}</div>` : '');
+
+  /* ---------- Dragon panel ---------- */
+  function dragonPanel() {
+    const stage = stageFor(state.points);
+    const next = STAGES[STAGES.indexOf(stage) + 1];
+    const pct = next ? Math.round(100 * (state.points - stage.at) / (next.at - stage.at)) : 100;
+    const asleep = state.day.flags.sleep && view !== 'title';
+    return `<div class="dragon-art">${dragon(stage.id, asleep)}</div>
+      <div class="dragon-info">
+        <h2>Mochi <span class="stage">${stage.name}</span></h2>
+        <p class="stats">Level ${levelFor(state.points)} · ${state.points} points</p>
+        <div class="bar" role="progressbar" aria-label="Progress to next stage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+        <p class="next">${next ? `${next.at - state.points} points to ${next.name}` : 'Fully grown. Amazing!'}</p>
+        ${storageWorks ? '' : '<p class="warn">This browser is blocking saving, so progress will be lost when you close the page.</p>'}
+      </div>`;
+  }
+
+  /* ---------- Screens ---------- */
+  function titleScreen() {
+    const d = state.day;
+    const midDay = d.phase !== 'title' && d.phase !== 'summary';
+    return `<div class="card title-card">
+      <div class="art">${sceneArt('morning', {})}</div>
+      <div class="pad">
+        <p class="kicker" lang="ja">にほんごの いちにち</p>
+        <h2>A day in Japan, one phrase at a time</h2>
+        <p>Spend a day speaking beginner Japanese. Every good answer helps your little dragon grow.</p>
+        <ul class="how">
+          <li>Tap a phrase, or type in kana, kanji or romaji.</li>
+          <li>Typing earns 2 bonus points. Hints and retries earn a few less.</li>
+          <li>Mistakes cost nothing but the bonus. Try as often as you like.</li>
+        </ul>
+        <div class="row">
+          <button class="primary" data-act="${midDay ? 'continue' : 'start'}">${midDay ? 'Continue your day' : (state.days ? 'Start a new day' : 'Start the day')}</button>
+          ${midDay ? '<button data-act="start">Restart the day</button>' : ''}
+        </div>
+      </div></div>`;
+  }
+
+  function introScreen() {
+    const s = SCENES[state.day.scene];
+    return `<div class="card">
+      <div class="art">${sceneArt(s.id, state.day.flags)}</div>
+      <div class="pad">
+        <p class="kicker">Scene ${state.day.scene + 1} of ${SCENES.length}</p>
+        <h2>${s.title}</h2>
+        <p class="goal"><strong>Goal:</strong> ${s.goal}</p>
+        <h3>Words for this scene</h3>
+        <div class="words">${s.words.map(w => `<div class="word">${phrase(w)}</div>`).join('')}</div>
+        ${s.note ? `<p class="note"><strong>Family words:</strong> ${annotate(s.note)}</p>` : ''}
+        ${s.id === 'phone' ? familyChart() : ''}
+        <button class="primary" data-act="play">Begin</button>
+      </div></div>`;
+  }
+
+  function familyChart() {
+    const you = FAMILY.you;
+    const rows = FAMILY.hana.map(m => `<tr><th scope="row">${m.name}<small>${m.rel}</small></th>
+      <td lang="ja">${ruby(m.hers)}</td><td lang="ja">${ruby(m.yours)}</td>
+      <td>${state.day.reveals.includes(m.id) ? ruby(m.job) : '<span class="unknown">? ask her</span>'}</td></tr>`).join('');
+    return `<div class="family">
+      <h3>Hana’s family</h3>
+      <table><thead><tr><th>Who</th><th>Hana says</th><th>You say</th><th>Job</th></tr></thead><tbody>${rows}</tbody></table>
+      <h3>Your family card</h3>
+      <table><thead><tr><th>Who</th><th>You say</th><th>Hana says</th><th>Job</th></tr></thead>
+      <tbody><tr><th scope="row">${you.name}<small>${you.rel}</small></th><td lang="ja">${ruby(you.mine)}</td><td lang="ja">${ruby(you.theirs)}</td><td>${ruby(you.job)}</td></tr></tbody></table>
+    </div>`;
+  }
+
+  function turnScreen() {
+    const at = done || { scene: state.day.scene, turn: state.day.turn };
+    const s = SCENES[at.scene];
+    const t = s.turns[at.turn];
+    const speaker = t.speaker === 'Mochi' && stageFor(state.points).id === 'egg' ? 'Mochi (inside the egg)' : t.speaker;
+    const english = t.hideEnglish && !done
+      ? `<details><summary>Show the English</summary><div class="en">${esc(t.line.en)}</div></details>`
+      : `<div class="en">${esc(t.line.en)}</div>`;
+
+    const choices = done ? '' : `
+      <div class="choices">${done ? '' : order(t).map(i => {
+        const c = t.choices[i];
+        return `<button class="chip" data-act="choose" data-i="${i}">
+          <span class="jp" lang="ja">${ruby(c.jp)}</span><span class="romaji">${c.romaji}</span>
+          ${state.meanings ? `<span class="en">${MEANINGS[plain(c.jp)]}</span>` : ''}</button>`;
+      }).join('')}</div>
+      <form id="answer-form" autocomplete="off">
+        <label for="answer">Or type your answer</label>
+        <div class="row"><input id="answer" type="text" lang="ja" maxlength="120" autocapitalize="off" spellcheck="false" placeholder="日本語 or romaji"><button class="primary" type="submit">Say it</button></div>
+      </form>
+      <div class="row tools">
+        <button data-act="hint" aria-expanded="${hintOpen}">${hintOpen ? 'Hint shown' : 'Hint'}</button>
+        <button data-act="meanings" aria-pressed="${state.meanings}">${state.meanings ? 'Hide' : 'Show'} phrase meanings</button>
+        ${state.day.attempts >= 2 ? '<button data-act="reveal">Show me the answer</button>' : ''}
+      </div>
+      ${hintOpen ? `<div class="hint"><p>${hintText(t.hint)}</p>${phrase(t.model)}</div>` : ''}`;
+
+    return `<div class="card">
+      <div class="art">${sceneArt(s.id, state.day.flags)}</div>
+      <div class="pad">
+        <p class="kicker">${s.title} · ${at.turn + 1} of ${s.turns.length}</p>
+        <p class="goal"><strong>Your task:</strong> ${annotate(t.task)}</p>
+        <div class="bubble"><p class="who">${speaker}</p>${phrase(t.line, false)}${english}</div>
+        ${s.id === 'phone' ? `<details class="chart-toggle" ${at.turn > 0 && at.turn < 3 ? 'open' : ''}><summary>Family chart</summary>${familyChart()}<p class="note">${annotate(s.note)}</p></details>` : ''}
+        <div id="feedback" aria-live="polite">${feedbackHtml()}</div>
+        ${choices}
+      </div></div>`;
+  }
+
+  // Hints contain "(romaji)" in brackets; wrap it so the romaji switch hides it.
+  const hintText = h => esc(h).replace(/ \(([a-z][a-z -]*)\)/g, '<span class="romaji"> ($1)</span>');
+
+  // A stable shuffle per turn, so buttons do not jump around between redraws.
+  function order(t) {
+    const seed = [...t.id].reduce((n, ch) => n * 31 + ch.charCodeAt(0), state.days + 7);
+    const list = t.choices.map((_, i) => i);
+    let x = seed;
+    for (let i = list.length - 1; i > 0; i--) {
+      x = (x * 9301 + 49297) % 233280;
+      const j = Math.floor((x / 233280) * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  }
+
+  function feedbackHtml() {
+    if (!feedback) return '';
+    const head = { correct: '✓ Well said!', partial: '△ Almost there', incorrect: '↻ Not quite, try again', empty: 'Your turn', revealed: 'Here is one good answer' }[feedback.verdict];
+    let body = `<p class="fb-head">${head}</p>`;
+    if (feedback.said) body += `<p class="said">You said: <span lang="ja">${feedback.said}</span></p>`;
+    body += `<p>${annotate(feedback.message)}</p>`;
+    if (feedback.verdict === 'correct' || feedback.verdict === 'revealed') {
+      if (feedback.points) body += `<p class="points">+${feedback.points} points</p>`;
+      if (feedback.reply) body += `<div class="bubble reply">${phrase(feedback.reply)}</div>`;
+      body += `<button class="primary" data-act="next">Continue</button>`;
+    }
+    return `<div class="feedback ${feedback.verdict}">${body}</div>`;
+  }
+
+  function summaryScreen() {
+    const d = state.day;
+    const stage = stageFor(state.points);
+    const next = STAGES[STAGES.indexOf(stage) + 1];
+    const sections = SCENES.map((s, i) => {
+      const said = d.log.filter(l => l.scene === i);
+      return `<section><h3>${s.title}</h3>
+        <div class="words">${s.words.map(w => `<div class="word">${phrase(w)}</div>`).join('')}</div>
+        <ul class="said-list">${said.map(l => `<li><span lang="ja">${ruby(l.jp)}</span> <span class="romaji">${esc(l.romaji)}</span><span class="en">${esc(l.en)}</span>${l.clean ? '' : '<span class="tag">practise again</span>'}</li>`).join('')}</ul></section>`;
+    }).join('');
+    return `<div class="card"><div class="pad">
+      <p class="kicker" lang="ja">おつかれさまでした！</p>
+      <h2>Your day is complete</h2>
+      <div class="finale">
+        <div class="finale-dragon">${dragon(stage.id)}</div>
+        <p><strong>Level ${levelFor(state.points)} · ${stage.name}</strong><br>
+        ${d.dayPoints} points today, ${state.points} altogether.<br>
+        ${next ? `${next.at - state.points} more to become a ${next.name}.` : 'Mochi is fully grown.'}</p>
+      </div>
+      <p>Below are the words from each scene, followed by what you said.</p>
+      ${sections}
+      <div class="row">
+        <button class="primary" data-act="start">Start a new day (keep Mochi)</button>
+        <button class="danger" data-act="reset">Reset all progress…</button>
+      </div></div></div>`;
+  }
+
+  function render(focusSelector) {
+    document.body.classList.toggle('hide-romaji', !state.romaji);
+    $('#romaji-toggle').setAttribute('aria-pressed', state.romaji);
+    $('#romaji-toggle').textContent = state.romaji ? 'Romaji: on' : 'Romaji: off';
+    const screens = { title: titleScreen, intro: introScreen, turn: turnScreen, summary: summaryScreen };
+    $('#stage-main').innerHTML = screens[view]();
+    $('#dragon-panel').innerHTML = dragonPanel();
+    $('#path').innerHTML = SCENES.map((s, i) => {
+      const cur = view !== 'title' && view !== 'summary' && i === (done ? done.scene : state.day.scene);
+      const passed = view === 'summary' || (view !== 'title' && i < state.day.scene && !cur);
+      return `<li class="${cur ? 'current' : ''} ${passed ? 'passed' : ''}" ${cur ? 'aria-current="step"' : ''}><span>${passed ? '✓' : i + 1}</span><b>${s.title}</b></li>`;
+    }).join('');
+    const target = focusSelector && $(focusSelector);
+    if (target) target.focus({ preventScroll: true });
+  }
+
+  /* ---------- Actions ---------- */
+  function goTo(newView) {
+    view = newView;
+    feedback = null; done = null; hintOpen = false;
+    render();
+    window.scrollTo(0, 0);
+    $('#stage-main').focus({ preventScroll: true });
+  }
+
+  function answer(input, choice) {
+    if (done) return;
+    const d = state.day;
+    const t = SCENES[d.scene].turns[d.turn];
+    const result = judge(input, t);
+    const said = choice ? ruby(choice.jp) : esc(input.trim());
+
+    if (result.verdict !== 'correct') {
+      if (result.verdict !== 'empty') d.attempts++;
+      feedback = { verdict: result.verdict, message: result.message, said: result.verdict === 'empty' ? '' : said };
+      save();
+      render(choice ? null : '#answer');
+      const box = $('#answer');
+      if (box && !choice) { box.value = input; box.select(); }
+      showFeedback();
+      return;
+    }
+    // Scoring: 10 (+2 if typed), -4 for a hint, -3 per retry, never below 3.
+    const points = Math.max(3, 10 + (choice ? 0 : 2) - (d.hintUsed ? 4 : 0) - 3 * d.attempts);
+    finishTurn(result.option, points, choice
+      ? { jp: choice.jp, romaji: choice.romaji, en: MEANINGS[plain(choice.jp)] }
+      : { jp: input.trim(), romaji: '', en: result.option.msg }, said);
+  }
+
+  function finishTurn(option, points, logged, said, revealed) {
+    const d = state.day;
+    const t = SCENES[d.scene].turns[d.turn];
+    const before = stageFor(state.points);
+    done = { scene: d.scene, turn: d.turn };
+
+    state.points += points;
+    d.dayPoints += points;
+    d.log.push({ scene: d.scene, ...logged, clean: !revealed && d.attempts === 0 && !d.hintUsed });
+    if (t.effect) d.flags[t.effect] = true;
+    if (option.food) d.flags.food = option.food;
+    if (option.drink) d.flags.drink = option.drink;
+    if (option.reveal) d.reveals.push(option.reveal);
+
+    feedback = { verdict: revealed ? 'revealed' : 'correct', said, message: option.msg, reply: option.reply, points };
+
+    // Move the saved position forward now, so reloading never pays out twice.
+    d.attempts = 0; d.hintUsed = false; hintOpen = false;
+    if (d.turn + 1 < SCENES[d.scene].turns.length) d.turn++;
+    else if (d.scene + 1 < SCENES.length) { d.scene++; d.turn = 0; d.phase = 'intro'; }
+    else { d.phase = 'summary'; state.days++; }
+    save();
+    render('[data-act="next"]');
+    showFeedback();
+
+    const after = stageFor(state.points);
+    if (after !== before) celebrate(after);
+  }
+
+  function reveal() {
+    const t = SCENES[state.day.scene].turns[state.day.turn];
+    const result = judge(t.model.jp.replace(/\{([^|}]+)\|([^}]+)\}/g, '$2'), t);
+    const option = { ...result.option, msg: `${t.model.romaji} means “${t.model.en}”. No points this time, and you will get another chance.` };
+    finishTurn(option, 0, { ...t.model }, ruby(t.model.jp), true);
+    feedback.said = ruby(t.model.jp);
+  }
+
+  function showFeedback() {
+    const box = $('#feedback');
+    if (box) box.scrollIntoView({ block: 'nearest' });
+  }
+
+  function next() {
+    const phase = state.day.phase;
+    if (phase === 'intro') goTo('intro');
+    else if (phase === 'summary') goTo('summary');
+    else goTo('turn');
+  }
+
+  function startDay() {
+    state.day = freshDay();
+    state.day.phase = 'intro';
+    save();
+    goTo('intro');
+  }
+
+  /* ---------- Pop-ups ---------- */
+  function openDialog(html) {
+    const dlg = $('#dialog');
+    dlg.innerHTML = html;
+    if (!dlg.open) dlg.showModal();
+  }
+  function celebrate(stage) {
+    openDialog(`<div class="evolve">${dragon(stage.id)}</div>
+      <h2>${stage.id === 'hatchling' ? 'Mochi hatched!' : 'Mochi grew!'}</h2>
+      <p>Your dragon is now a <strong>${stage.name}</strong>.</p>
+      <button class="primary" data-act="close" autofocus>Hooray!</button>`);
+  }
+  function confirmRestart() {
+    openDialog(`<h2>Restart today?</h2>
+      <p>You will go back to the morning. <strong>Mochi keeps all ${state.points} points.</strong></p>
+      <div class="row"><button class="primary" data-act="start">Restart the day</button><button data-act="close" autofocus>Cancel</button></div>`);
+  }
+  function confirmReset() {
+    openDialog(`<h2>Erase saved progress?</h2>
+      <p>This permanently deletes Mochi’s <strong>${state.points} points</strong>, growth stage and today’s progress. Mochi goes back to an egg. This cannot be undone.</p>
+      <div class="row"><button class="danger" data-act="erase">Yes, erase everything</button><button class="primary" data-act="close" autofocus>Keep my dragon</button></div>`);
+  }
+
+  /* ---------- Events ---------- */
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (btn.closest('dialog')) $('#dialog').close();
+
+    if (act === 'start') startDay();
+    else if (act === 'continue') next();
+    else if (act === 'play') { state.day.phase = 'turn'; save(); goTo('turn'); }
+    else if (act === 'next') next();
+    else if (act === 'choose') {
+      const t = SCENES[state.day.scene].turns[state.day.turn];
+      const c = t.choices[+btn.dataset.i];
+      answer(c.jp.replace(/\{([^|}]+)\|([^}]+)\}/g, '$2'), c);
+    }
+    else if (act === 'hint') { hintOpen = true; state.day.hintUsed = true; save(); render('[data-act="hint"]'); }
+    else if (act === 'meanings') { state.meanings = !state.meanings; save(); render('[data-act="meanings"]'); }
+    else if (act === 'reveal') reveal();
+    else if (act === 'romaji') {
+      // Toggle with CSS only, so anything already typed stays in the box.
+      state.romaji = !state.romaji; save();
+      document.body.classList.toggle('hide-romaji', !state.romaji);
+      btn.setAttribute('aria-pressed', state.romaji);
+      btn.textContent = state.romaji ? 'Romaji: on' : 'Romaji: off';
+    }
+    else if (act === 'home') goTo('title');
+    else if (act === 'restart') confirmRestart();
+    else if (act === 'reset') confirmReset();
+    else if (act === 'erase') {
+      const { romaji, meanings } = state;
+      state = { ...freshState(), romaji, meanings };
+      try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* nothing saved */ }
+      goTo('title');
+    }
+  });
+
+  document.addEventListener('submit', e => {
+    if (e.target.id !== 'answer-form') return;
+    e.preventDefault();
+    answer($('#answer').value);
+  });
+  // Pressing Enter to confirm a Japanese keyboard conversion must not submit.
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.preventDefault();
+  });
+
+  if (state.day.phase === 'summary') view = 'summary';
+  render();
+})();
+</script>
+</body>
+</html>
