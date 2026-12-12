@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nihongo Day Quest</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1><button class="brand" data-act="home">Nihongo Day Quest <span lang="ja">日本語の一日</span></button></h1>
+    <nav>
+      <button id="romaji-toggle" data-act="romaji" aria-pressed="true">Romaji: on</button>
+      <button data-act="restart">Restart day</button>
+      <button data-act="reset">Reset progress</button>
+    </nav>
+  </header>
+  <ol id="path" aria-label="Today’s scenes"></ol>
+  <div class="layout">
+    <aside id="dragon-panel" aria-label="Your dragon"></aside>
+    <main id="stage-main" tabindex="-1"></main>
+  </div>
+  <dialog id="dialog"></dialog>
+  <noscript>This game needs JavaScript turned on.</noscript>
+  <!-- Plain scripts (not modules) so the game runs from a double-clicked file. -->
+  <script src="js/matcher.js"></script>
+  <script src="js/content.js"></script>
+  <script src="js/readings.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
